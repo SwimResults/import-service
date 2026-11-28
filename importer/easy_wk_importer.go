@@ -30,6 +30,11 @@ func GetCurrentEasyWkMeetingId() string {
 	return CurrentMeeting.Meeting
 }
 
+// RecordLiveData tells start-service that timing data for the meeting was received.
+func RecordLiveData(meeting string, source string) error {
+	return lc.RecordLiveData(meeting, source)
+}
+
 func SetHeatStartTime(meeting string, event int, heat int) error {
 	_, err := hc.SetHeatStart(meeting, event, heat)
 	return err

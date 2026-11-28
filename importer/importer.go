@@ -24,6 +24,7 @@ var hc = &heatClient{newStartAPI(startServiceUrl)}
 var sc = &startClient{newStartAPI(startServiceUrl)}
 var dc = &disqualificationClient{newStartAPI(startServiceUrl)}
 var rc = &rankingClient{newStartAPI(startServiceUrl)}
+var lc = &liveClient{newStartAPI(startServiceUrl)}
 var ac = &athleteClient{newAthleteAPI(athleteServiceUrl)}
 var tc = &teamClient{newAthleteAPI(athleteServiceUrl)}
 

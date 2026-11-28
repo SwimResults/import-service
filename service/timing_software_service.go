@@ -90,10 +90,20 @@ func EasyWkLivetimingRequestV2(requests []model.EasyWkAction) (string, error) {
 		}
 	}
 
-	return EasyWkLivetimingRequest(request)
+	return easyWkLivetimingRequest(request, LiveSourceEasyWkV2)
 }
 
+// EasyWkLivetimingRequest handles EasyWK v1 requests (form/query encoded).
 func EasyWkLivetimingRequest(request model.EasyWkActionRequest) (string, error) {
+	return easyWkLivetimingRequest(request, LiveSourceEasyWk)
+}
+
+// EasyWkLivetimingRequestV3 handles EasyWK v3 requests (JSON).
+func EasyWkLivetimingRequestV3(request model.EasyWkActionRequest) (string, error) {
+	return easyWkLivetimingRequest(request, LiveSourceEasyWkV3)
+}
+
+func easyWkLivetimingRequest(request model.EasyWkActionRequest, source string) (string, error) {
 	pwd := regexp.MustCompile(`[^a-zA-Z0-9 ]+`).ReplaceAllString(request.Password, "")
 	pwdIntern := regexp.MustCompile(`[^a-zA-Z0-9 ]+`).ReplaceAllString(importer.CurrentMeeting.Password, "")
 	if pwd != pwdIntern || request.Action == "" {
@@ -106,6 +116,8 @@ func EasyWkLivetimingRequest(request model.EasyWkActionRequest) (string, error) 
 	if meeting == "" {
 		return "ERROR", errors.New("no meeting for live services declared")
 	}
+
+	recordLiveData(meeting, source)
 
 	var err error
 
@@ -218,6 +230,8 @@ func AlgeLivetimingRequestWithPassword(request model.AlgeActionRequest) (string,
 }
 
 func AlgeLivetimingRequest(meeting string, request model.AlgeActionRequest) (string, error) {
+	recordLiveData(meeting, LiveSourceAlge)
+
 	var err error
 
 	switch request.Action {

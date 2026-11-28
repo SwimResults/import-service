@@ -259,3 +259,19 @@ func (r *rankingClient) ImportRanking(ranking startapi.Ranking) (*startapi.Ranki
 	}
 	return importResult(res.StatusCode(), res.JSON201, res.JSON200, "ranking")
 }
+
+type liveClient struct{ c *startapi.ClientWithResponses }
+
+// RecordLiveData tells start-service that timing data for the meeting was received (204 on success).
+func (l *liveClient) RecordLiveData(meeting string, source string) error {
+	c, cancel := ctx()
+	defer cancel()
+	res, err := l.c.RecordLiveDataWithResponse(c, meeting, startapi.LiveDataRequest{Source: source})
+	if err != nil {
+		return err
+	}
+	if res.StatusCode() != http.StatusNoContent {
+		return fmt.Errorf("record live data request returned: %d", res.StatusCode())
+	}
+	return nil
+}
