@@ -188,3 +188,23 @@ func TestIsZeroID(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordLiveData(t *testing.T) {
+	t.Setenv("SR_SERVICE_KEY", "test-key")
+	srv, rec := stub(t, 204, "")
+	c := &liveClient{newStartAPI(srv.URL + "/")}
+	if err := c.RecordLiveData("IESC26", "easywk"); err != nil {
+		t.Fatal(err)
+	}
+	if rec.method != http.MethodPost || rec.path != "/live/meet/IESC26/data" || rec.serviceKey != "test-key" {
+		t.Errorf("request = %s %s key=%q", rec.method, rec.path, rec.serviceKey)
+	}
+	if rec.body["source"] != "easywk" {
+		t.Errorf("body = %v", rec.body)
+	}
+
+	srv, _ = stub(t, 401, `{"error":"missing authorization header"}`)
+	if err := (&liveClient{newStartAPI(srv.URL + "/")}).RecordLiveData("IESC26", "easywk"); err == nil {
+		t.Error("401: want error")
+	}
+}
