@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"github.com/swimresults/import-service/model"
 	"github.com/swimresults/service-core/misc"
-	startModel "github.com/swimresults/start-service/model"
+	startModel "github.com/swimresults/swimresults-api/go/startapi"
 	"os"
 	"time"
 )
@@ -28,6 +28,11 @@ func SetEasyWkMeeting() {
 
 func GetCurrentEasyWkMeetingId() string {
 	return CurrentMeeting.Meeting
+}
+
+// RecordLiveData tells start-service that timing data for the meeting was received.
+func RecordLiveData(meeting string, source string) error {
+	return lc.RecordLiveData(meeting, source)
 }
 
 func SetHeatStartTime(meeting string, event int, heat int) error {
