@@ -129,13 +129,9 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 
 		distanceSplit := strings.SplitN(eventNumberSplit[1], stg.DistanceSeparator, 2)
 		distance := trim(distanceSplit[0])
-		event.Distance, err = strconv.Atoi(distance)
+		event.Distance, event.RelayDistance, err = parsePdfDistance(distance)
 		if err != nil {
-			if strings.Contains(distance, "x") {
-				event.RelayDistance = distance
-			} else {
-				return &stats, err
-			}
+			return &stats, err
 		}
 
 		var style string
@@ -264,6 +260,11 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 					yearSplit = yearRegex.Split(laneNumberSplit[1], 2)
 				}
 
+				if len(yearSplit) < 2 {
+					importError(fmt.Sprintf("no year found for lane %d/%d with content '%s'", event.Number, heat.Number, laneString), errors.New("unexpected lane format"))
+					continue
+				}
+
 				swimTimeSplit := swimTimeRegex.Split(yearSplit[1], 2)
 
 				athleteNameString := trim(yearSplit[0])
@@ -271,6 +272,10 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				laneNumberString := trim(substr(laneString, athleteNameString))
 				yearString := trim(substrr(substr(laneString, yearSplit[1]), athleteNameString))
 				swimTimeRestString := trim(substrr(yearSplit[1], teamNameString))
+				if event.RelayDistance != "" {
+					// "1. Mannschaft (X)" -> "1. Mannschaft", like in result lists
+					athleteNameString = relayGenderSuffix.ReplaceAllString(athleteNameString, "")
+				}
 
 				laneNumber, err := strconv.Atoi(laneNumberString)
 				if err != nil {
@@ -373,6 +378,10 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 					start = *newStart
 				}
 
+				if len(swimTimeRestString) < 8 {
+					importError(fmt.Sprintf("no registration time for start %d/%d/%d with content '%s'", event.Number, heat.Number, start.Lane, swimTimeRestString), errors.New("unexpected lane format"))
+					continue
+				}
 				swimTimeString := swimTimeRestString[:8]
 				dur, err := SwimTimeToDuration(swimTimeString)
 				if err != nil {
@@ -483,13 +492,9 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 
 		distanceSplit := strings.SplitN(eventNumberSplit[1], stg.DistanceSeparator, 2)
 		distance := trim(distanceSplit[0])
-		event.Distance, err = strconv.Atoi(distance)
+		event.Distance, event.RelayDistance, err = parsePdfDistance(distance)
 		if err != nil {
-			if strings.Contains(distance, "x") {
-				event.RelayDistance = distance
-			} else {
-				return &stats, err
-			}
+			return &stats, err
 		}
 
 		var style string
@@ -560,6 +565,11 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			if strings.Contains(ratingString, stg.ResultSeparator) {
 				resultsString := substrr(ratingString, stg.ResultSeparator)
 
+				if event.RelayDistance != "" {
+					// relay rows start like "1. 1. Mannschaft…": hide the relay number from the rank walker below
+					resultsString = protectRelayNumbers(resultsString)
+				}
+
 				for _, cutString := range stg.ResultEndCutStrings {
 					resultsString = substr(resultsString, cutString)
 				}
@@ -592,7 +602,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 						rankRepetition++
 					}
 
-					results[event.Number] = append(results[event.Number], strings.Replace(rs, "#", ".", 1))
+					results[event.Number] = append(results[event.Number], unprotectRelayNumbers(strings.Replace(rs, "#", ".", 1)))
 				}
 
 			}
@@ -683,7 +693,12 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			for _, replaceString := range stg.AthleteReplaceStrings {
 				athleteName = strings.Replace(athleteName, replaceString, "", -1)
 			}
-			athleteYearString := trim(substrr(rankingSplit[1], athleteName))[:4]
+			athleteYearString := trim(substrr(rankingSplit[1], athleteName))
+			if len(athleteYearString) < 4 {
+				importError(fmt.Sprintf("failed to find year for result e: %d a: %s with content '%s'", ev, athleteName, result), errors.New("unexpected result format"))
+				continue
+			}
+			athleteYearString = athleteYearString[:4]
 			athleteYear, err := strconv.Atoi(athleteYearString)
 			if err != nil {
 				importError(fmt.Sprintf("failed to parse year for result e: %d a: %s with content '%s'", ev, athleteName, athleteYearString), err)
@@ -692,7 +707,12 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 
 			swimTimeRegex := regexp.MustCompile(stg.SwimTimePattern)
 			swimTimeSplit := swimTimeRegex.Split(rankingSplit[1], 2)
-			swimTimeString := trim(substrr(rankingSplit[1], swimTimeSplit[0]))[:8]
+			swimTimeString := trim(substrr(rankingSplit[1], swimTimeSplit[0]))
+			if len(swimTimeString) < 8 {
+				importError(fmt.Sprintf("failed to find swimtime for result e: %d a: %s with content '%s'", ev, athleteName, result), errors.New("unexpected result format"))
+				continue
+			}
+			swimTimeString = swimTimeString[:8]
 
 			swimTime, err := SwimTimeToDuration(swimTimeString)
 			if err != nil {
@@ -719,6 +739,9 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			athleteKey := importedKey{
 				event:   start.Event,
 				athlete: start.AthleteName,
+			}
+			if start.IsRelay {
+				athleteKey.athlete += "|" + start.AthleteTeamName // every club has a "1. Mannschaft"
 			}
 
 			if stg.OncePerEvent && importedAthletes[athleteKey] {
@@ -885,4 +908,40 @@ func SwimTimeToDuration(tm string) (time.Duration, error) {
 	tm = strings.Replace(tm, ",", "s", 1)
 	tm += "0ms"
 	return time.ParseDuration(tm)
+}
+
+// relayGenderSuffix matches the gender EasyWK appends to relay names in start lists: "1. Mannschaft (X)"
+var relayGenderSuffix = regexp.MustCompile(`\s*\([MWX]\)\s*$`)
+
+// parsePdfDistance parses "100" (distance 100) and relay distances "4x50" (distance 200, relay "4x50")
+func parsePdfDistance(distance string) (int, string, error) {
+	d, err := strconv.Atoi(distance)
+	if err == nil {
+		return d, "", nil
+	}
+	parts := strings.SplitN(strings.ToLower(distance), "x", 2)
+	if len(parts) != 2 {
+		return 0, "", err
+	}
+	count, err1 := strconv.Atoi(trim(parts[0]))
+	single, err2 := strconv.Atoi(trim(parts[1]))
+	if err1 != nil || err2 != nil {
+		return 0, distance, nil // keep the relay, even if its distance can't be computed
+	}
+	return count * single, distance, nil
+}
+
+const relayNumberMarker = "\u0000"
+
+// relayNumberPattern finds the relay number in EasyWK relay names ("1. Mannschaft")
+var relayNumberPattern = regexp.MustCompile(`([0-9]+)\.(\s*Mannschaft)`)
+
+// protectRelayNumbers replaces the dot in "<n>. Mannschaft" by a marker, so the rank walker of the result list
+// only sees the ranks ("1. 1. Mannschaft" -> "1. 1<marker> Mannschaft"); undo with unprotectRelayNumbers
+func protectRelayNumbers(s string) string {
+	return relayNumberPattern.ReplaceAllString(s, "${1}"+relayNumberMarker+"${2}")
+}
+
+func unprotectRelayNumbers(s string) string {
+	return strings.ReplaceAll(s, relayNumberMarker, ".")
 }
