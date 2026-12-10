@@ -65,6 +65,15 @@ func substrr(s string, substr string) string {
 	return strings.Trim(s2, " ")
 }
 
+// relayName names a relay without own name like EasyWK does in its lists ("1. Mannschaft"); all importers use
+// it, so start-service finds the same relay start (matched by name and team) whatever the file format
+func relayName(number int) string {
+	if number <= 0 {
+		number = 1
+	}
+	return fmt.Sprintf("%d. Mannschaft", number)
+}
+
 func trim(s string) string {
 	return strings.Trim(s, " ")
 }

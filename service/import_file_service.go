@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/swimresults/import-service/importer"
 	"github.com/swimresults/import-service/model"
+	"runtime/debug"
 )
 
 func ImportFile(r model.ImportFileRequest, cleanup func()) error {
@@ -12,22 +13,22 @@ func ImportFile(r model.ImportFileRequest, cleanup func()) error {
 	case "DSV":
 		switch r.FileType {
 		case "DEFINITION":
-			go DsvDefinitionImport(r, cleanup)
+			go recoverImport(r.SessionID, func() { DsvDefinitionImport(r, cleanup) })
 		case "RESULT_LIST":
-			go DsvResultListImport(r, cleanup)
+			go recoverImport(r.SessionID, func() { DsvResultListImport(r, cleanup) })
 		default:
 			return fmt.Errorf("unknown file_type for DSV (%s)", r.FileType)
 		}
 		return nil
 	case "LEF":
-		go LenexImport(r, cleanup)
+		go recoverImport(r.SessionID, func() { LenexImport(r, cleanup) })
 		return nil
 	case "PDF":
 		switch r.FileType {
 		case "START_LIST":
-			go PdfStartListImport(r, cleanup)
+			go recoverImport(r.SessionID, func() { PdfStartListImport(r, cleanup) })
 		case "RESULT_LIST":
-			go PdfResultListImport(r, cleanup)
+			go recoverImport(r.SessionID, func() { PdfResultListImport(r, cleanup) })
 		default:
 			return fmt.Errorf("unknown file_type for PDF (%s)", r.FileType)
 		}
@@ -35,9 +36,9 @@ func ImportFile(r model.ImportFileRequest, cleanup func()) error {
 	case "PDF_TXT":
 		switch r.FileType {
 		case "START_LIST":
-			go PdfTxtStartListImport(r, cleanup)
+			go recoverImport(r.SessionID, func() { PdfTxtStartListImport(r, cleanup) })
 		case "RESULT_LIST":
-			go PdfTxtResultListImport(r, cleanup)
+			go recoverImport(r.SessionID, func() { PdfTxtResultListImport(r, cleanup) })
 		default:
 			return fmt.Errorf("unknown file_type for PDF_TXT (%s)", r.FileType)
 		}
@@ -317,4 +318,19 @@ func printImportInfo(r model.ImportFileRequest) {
 	fmt.Printf("\t\033[37mExclude: \033[36m%d\033[0m\n", r.ExcludeEvents)
 	fmt.Println()
 	fmt.Println()
+}
+
+// recoverImport runs an import and turns a panic (e.g. an unexpected file layout) into an error on the
+// progress stream, instead of taking the whole service (and live timing) down
+func recoverImport(sessionID string, run func()) {
+	defer func() {
+		if p := recover(); p != nil {
+			err := fmt.Errorf("import failed unexpectedly: %v", p)
+			fmt.Printf("%s\n%s\n", err, debug.Stack())
+			if sessionID != "" {
+				SendError(sessionID, err)
+			}
+		}
+	}()
+	run()
 }

@@ -103,8 +103,166 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		return nil, errors.New("timezone " + stg.TimeZone + " is not a valid timezone")
 	}
 
-	// helper to process one athlete including starts, results, splits and disqualifications
 	var processedItems64 int64
+
+	// resolveEvent maps a Lenex eventid/heatid pair to event and heat number; ok is false for heat "0",
+	// which EasyWK uses for withdrawn starts (and CPS for starts without heat)
+	resolveEvent := func(eventId int, heatId int) (eventNumber int, heatNumber int, ok bool) {
+		if heatId == 0 {
+			return events[eventId], 0, true
+		}
+		heat := heats[heatId]
+		if heat.Number == 0 {
+			return 0, 0, false
+		}
+		return heat.Event, heat.Number, true
+	}
+
+	// importEntry imports one ENTRY of an athlete or relay as start with its registration time;
+	// base carries the athlete/relay and team fields of the start
+	importEntry := func(base startModel.Start, entry elements.Entry) error {
+		eventNumber, heatNumber, ok := resolveEvent(entry.EventId, entry.HeatId)
+		if !ok {
+			return nil
+		}
+
+		if !IsEventImportable(eventNumber, exclude, include) {
+			fmt.Printf("entry of '%s' for event: '%d' => no import\n", base.AthleteName, eventNumber)
+			return nil
+		}
+
+		start := base
+		start.Event = eventNumber
+		start.HeatNumber = heatNumber
+		start.Lane = entry.Lane
+
+		newStart, c, err := sc.ImportStart(start)
+		if err != nil {
+			return err
+		}
+		if c {
+			stats.Created.Starts++
+			fmt.Printf("[ ! ] start has been created from entry: id: '%s'; event: '%d', name: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
+		}
+		stats.Imported.Starts++
+
+		// progress unit: entry processed
+		atomic.AddInt64(&processedItems64, 1)
+
+		if entry.EntryTime.Milliseconds() > 0 {
+			resultModel := startModel.Result{
+				Time:       entry.EntryTime.Duration,
+				ResultType: "registration",
+			}
+
+			_, _, err = sc.ImportResult(*newStart, resultModel)
+			if err != nil {
+				return err
+			}
+			stats.Created.Results++
+			stats.Imported.Results++
+		}
+		return nil
+	}
+
+	// importResult imports one RESULT of an athlete or relay: start with ranks and points, registration,
+	// split, final times (feature "result") and disqualifications (feature "disqualification")
+	importResult := func(base startModel.Start, result elements.Result) error {
+		eventNumber, heatNumber, ok := resolveEvent(result.EventId, result.HeatId)
+		if !ok {
+			return nil
+		}
+
+		if !IsEventImportable(eventNumber, exclude, include) {
+			fmt.Printf("result of '%s' for event: '%d' => no import\n", base.AthleteName, eventNumber)
+			return nil
+		}
+
+		resultRanks := ranks[result.ResultId]
+
+		rankValue := 0
+		for _, rank := range resultRanks {
+			if rank.Rank > 0 && (rankValue == 0 || rankValue > rank.Rank) {
+				rankValue = rank.Rank
+			}
+		}
+
+		start := base
+		start.Event = eventNumber
+		start.HeatNumber = heatNumber
+		start.Lane = result.Lane
+		start.Rank = rankValue // legacy field and for meetings without lenex or dsv import
+		start.Certified = true
+		start.Ranks = resultRanks // all ranks with their ranking id, so no separate rank import necessary
+		start.Points = result.Points
+
+		fmt.Printf("[   ] import start from result: event: '%d', name: '%s', rank: %d\n", start.Event, start.AthleteName, start.Rank)
+
+		newStart, c, err := sc.ImportStart(start)
+		if err != nil {
+			return err
+		}
+		if c {
+			stats.Created.Starts++
+			fmt.Printf("[ ! ] start has been created from result: id: '%s'; event: '%d', name: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
+		}
+		stats.Imported.Starts++
+
+		if slices.Contains(features, "result") {
+			var times []startModel.Result
+			if result.EntryTime.Milliseconds() > 0 {
+				times = append(times, startModel.Result{Time: result.EntryTime.Duration, ResultType: "registration"})
+			}
+			for _, split := range result.Splits {
+				times = append(times, startModel.Result{Time: split.SwimTime.Duration, ResultType: "lap", LapMeters: split.Distance})
+			}
+			if result.SwimTime.Milliseconds() > 0 {
+				times = append(times, startModel.Result{Time: result.SwimTime.Duration, ResultType: "result_list"})
+			}
+			for _, t := range times {
+				_, _, err = sc.ImportResult(*newStart, t)
+				if err != nil {
+					return err
+				}
+				stats.Created.Results++
+				stats.Imported.Results++
+			}
+		}
+
+		disqType := ""
+		switch result.Status {
+		case enums.ResultStatusDSQ:
+			disqType = "disqualified"
+		case enums.ResultStatusDNS:
+			disqType = "dns"
+		case enums.ResultStatusDNF:
+			disqType = "dnf"
+		case enums.ResultStatusSICK:
+			disqType = "sick"
+		case enums.ResultStatusWDR:
+			disqType = "withdrawn"
+		}
+
+		if disqType != "" && slices.Contains(features, "disqualification") {
+			disqualification, created, err := dc.ImportDisqualification(*newStart, result.Comment, disqType, time.UnixMicro(0))
+			if err != nil {
+				return err
+			}
+			cs := 'o'
+			if created {
+				cs = '+'
+				stats.Created.Disqualifications++
+			}
+			stats.Imported.Disqualifications++
+			fmt.Printf("[ %c ] > id: %s, type: %s, reason: %s\n", cs, disqualification.Identifier, disqualification.Type, disqualification.Reason)
+		}
+
+		// progress unit: result processed (count once per result)
+		atomic.AddInt64(&processedItems64, 1)
+		return nil
+	}
+
+	// helper to process one athlete including starts, results, splits and disqualifications
 	processAthleteForTeam := func(teamName string, teamImported athleteModel.Team, athlete elements.Athlete) error {
 		dsvAthlete, err := strconv.Atoi(athlete.License)
 		if err != nil {
@@ -143,212 +301,51 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		stats.Imported.Athletes++
 		fmt.Printf("[ %c ] > id: %s, name: %s, part: %s\n", cs, newAthlete.Identifier, newAthlete.Name, newAthlete.Participation)
 
+		base := startModel.Start{
+			Meeting:         meeting,
+			Athlete:         newAthlete.Identifier,
+			AthleteName:     athlete.Firstname + " " + athlete.Lastname,
+			AthleteYear:     athlete.Birthdate.Year(),
+			AthleteTeam:     newAthlete.Team.Identifier,
+			AthleteTeamName: teamName,
+		}
+
 		for _, entry := range athlete.Entries {
-			heatNumber := 0
-			eventNumber := 0
-
-			if entry.HeatId == 0 {
-				eventNumber = events[entry.EventId]
-			} else {
-				heat := heats[entry.HeatId]
-
-				if heat.Number == 0 {
-					continue
-				}
-
-				heatNumber = heat.Number
-				eventNumber = heat.Event
-			}
-
-			if !IsEventImportable(eventNumber, exclude, include) {
-				fmt.Printf("entry of '%s' for event: '%d' => no import\n", newAthlete.Name, eventNumber)
-				continue
-			}
-
-			start := startModel.Start{
-				Meeting:         meeting,
-				Event:           eventNumber,
-				HeatNumber:      heatNumber,
-				Lane:            entry.Lane,
-				Athlete:         newAthlete.Identifier,
-				AthleteName:     athlete.Firstname + " " + athlete.Lastname,
-				AthleteYear:     athlete.Birthdate.Year(),
-				AthleteTeam:     newAthlete.Team.Identifier,
-				AthleteTeamName: teamName,
-			}
-			newStart, c, err2 := sc.ImportStart(start)
-			if err2 != nil {
-				return err2
-			}
-			if c {
-				stats.Created.Starts++
-				fmt.Printf("[ ! ] start has been created from entry: id: '%s'; event: '%d', athlete: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
-			}
-			stats.Imported.Starts++
-
-			// progress unit: entry processed
-			atomic.AddInt64(&processedItems64, 1)
-
-			if entry.EntryTime.Milliseconds() > 0 {
-				resultModel := startModel.Result{
-					Time:       entry.EntryTime.Duration,
-					ResultType: "registration",
-				}
-
-				_, _, err3 := sc.ImportResult(*newStart, resultModel)
-				if err3 != nil {
-					return err3
-				}
-				stats.Created.Results++
-				stats.Imported.Results++
+			if err := importEntry(base, entry); err != nil {
+				return err
 			}
 		}
 
 		for _, result := range athlete.Results {
-			heatNumber := 0
-			eventNumber := 0
-
-			if result.HeatId == 0 {
-				eventNumber = events[result.EventId]
-			} else {
-				heat := heats[result.HeatId]
-
-				if heat.Number == 0 {
-					continue
-				}
-
-				heatNumber = heat.Number
-				eventNumber = heat.Event
+			if err := importResult(base, result); err != nil {
+				return err
 			}
-
-			if !IsEventImportable(eventNumber, exclude, include) {
-				fmt.Printf("result of '%s' for event: '%d' => no import\n", newAthlete.Name, eventNumber)
-				continue
-			}
-
-			resultRanks := ranks[result.ResultId]
-
-			fmt.Printf("[ RANK ] resultRanks: %v\n", resultRanks)
-
-			rankValue := 10000
-
-			for _, rank := range resultRanks {
-				if rank.Rank > 0 && rankValue > rank.Rank {
-					rankValue = rank.Rank
-				}
-			}
-
-			start := startModel.Start{
-				Meeting:         meeting,
-				Event:           eventNumber,
-				HeatNumber:      heatNumber,
-				Lane:            result.Lane,
-				Athlete:         newAthlete.Identifier,
-				AthleteName:     athlete.Firstname + " " + athlete.Lastname,
-				AthleteYear:     athlete.Birthdate.Year(),
-				AthleteTeam:     newAthlete.Team.Identifier,
-				AthleteTeamName: teamName,
-				Rank:            rankValue, // legacy field and for meetings without lenex or dsv import
-				Certified:       true,
-				Ranks:           resultRanks, // all ranks are added here already, so no separate rank import necessary, rankingId already set here
-				Points:          result.Points,
-			}
-			fmt.Printf("[   ] import start from result: event: '%d', athlete: '%s', rank: %d\n", start.Event, start.AthleteName, start.Rank)
-
-			newStart, c, err2 := sc.ImportStart(start)
-			if err2 != nil {
-				return err2
-			}
-			if c {
-				stats.Created.Starts++
-				fmt.Printf("[ ! ] start has been created from result: id: '%s'; event: '%d', athlete: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
-			}
-			stats.Imported.Starts++
-
-			if result.EntryTime.Milliseconds() > 0 {
-				resultModel := startModel.Result{
-					Time:       result.EntryTime.Duration,
-					ResultType: "registration",
-				}
-
-				if slices.Contains(features, "result") {
-					_, _, err3 := sc.ImportResult(*newStart, resultModel)
-					if err3 != nil {
-						return err3
-					}
-					stats.Created.Results++
-					stats.Imported.Results++
-				}
-			}
-
-			for _, split := range result.Splits {
-				lapResult := startModel.Result{
-					Time:       split.SwimTime.Duration,
-					ResultType: "lap",
-					LapMeters:  split.Distance,
-				}
-
-				if slices.Contains(features, "result") {
-					_, _, err3 := sc.ImportResult(*newStart, lapResult)
-					if err3 != nil {
-						return err3
-					}
-					stats.Created.Results++
-					stats.Imported.Results++
-				}
-			}
-
-			if result.SwimTime.Milliseconds() > 0 {
-				resultModel := startModel.Result{
-					Time:       result.SwimTime.Duration,
-					ResultType: "result_list",
-				}
-
-				if slices.Contains(features, "result") {
-					_, _, err3 := sc.ImportResult(*newStart, resultModel)
-					if err3 != nil {
-						return err3
-					}
-					stats.Created.Results++
-					stats.Imported.Results++
-				}
-			}
-
-			disqType := ""
-			switch result.Status {
-			case enums.ResultStatusDSQ:
-				disqType = "disqualified"
-			case enums.ResultStatusDNS:
-				disqType = "dns"
-			case enums.ResultStatusDNF:
-				disqType = "dnf"
-			case enums.ResultStatusSICK:
-				disqType = "sick"
-			case enums.ResultStatusWDR:
-				disqType = "withdrawn"
-			}
-
-			if disqType != "" {
-				if slices.Contains(features, "disqualification") {
-					disqualification, created, err4 := dc.ImportDisqualification(*newStart, result.Comment, disqType, time.UnixMicro(0))
-					if err4 != nil {
-						return err4
-					}
-					cs := 'o'
-					if created {
-						cs = '+'
-						stats.Created.Disqualifications++
-					}
-					stats.Imported.Disqualifications++
-					fmt.Printf("[ %c ] > id: %s, type: %s, reason: %s\n", cs, disqualification.Identifier, disqualification.Type, disqualification.Reason)
-				}
-			}
-
-			// progress unit: result processed (count once per result)
-			atomic.AddInt64(&processedItems64, 1)
 		}
 
 		return nil
+	}
+
+	// relays are imported like athletes, but without athlete, identified by name within their team
+	processRelayForTeam := func(teamImported athleteModel.Team, relay elements.Relay, name string) {
+		base := startModel.Start{
+			Meeting:         meeting,
+			AthleteName:     name,
+			AthleteTeam:     teamImported.Identifier,
+			AthleteTeamName: teamImported.Name,
+			IsRelay:         true,
+		}
+
+		for _, entry := range relay.Entries {
+			if err := importEntry(base, entry); err != nil {
+				importError(fmt.Sprintf("relay entry import failed for '%s' (%s), event id %d", base.AthleteName, teamImported.Name, entry.EventId), err)
+			}
+		}
+
+		for _, result := range relay.Results {
+			if err := importResult(base, result); err != nil {
+				importError(fmt.Sprintf("relay result import failed for '%s' (%s), event id %d", base.AthleteName, teamImported.Name, result.EventId), err)
+			}
+		}
 	}
 
 	// CALCULATE TOTAL ITEMS FOR PROGRESS TRACKING
@@ -373,6 +370,10 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		for _, athlete := range team.Athletes {
 			totalEntries += len(athlete.Entries)
 			totalResults += len(athlete.Results)
+		}
+		for _, relay := range team.Relays {
+			totalEntries += len(relay.Entries)
+			totalResults += len(relay.Results)
 		}
 	}
 
@@ -643,70 +644,9 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		// wait for team athletes to finish before moving to next team
 		wg.Wait()
 
-		for _, relay := range team.Relays {
-
-			for _, entry := range relay.Entries {
-				heatNumber := 0
-				eventNumber := 0
-
-				if entry.HeatId == 0 {
-					eventNumber = events[entry.EventId]
-				} else {
-					heat := heats[entry.HeatId]
-
-					if heat.Number == 0 {
-						continue
-					}
-
-					heatNumber = heat.Number
-					eventNumber = heat.Event
-				}
-
-				if !IsEventImportable(eventNumber, exclude, include) {
-					fmt.Printf("entry of relay '%s' for event: '%d' => no import\n", relay.Name, eventNumber)
-					continue
-				}
-
-				start := startModel.Start{
-					Meeting:         meeting,
-					Event:           eventNumber,
-					HeatNumber:      heatNumber,
-					Lane:            entry.Lane,
-					AthleteName:     relay.Name,
-					AthleteTeam:     newTeam.Identifier,
-					AthleteTeamName: newTeam.Name,
-					IsRelay:         true,
-					// AthleteYear:     0, TODO
-				}
-				newStart, c, err3 := sc.ImportStart(start)
-				if err3 != nil {
-					importError("relay processing failed", err)
-					continue
-				}
-				if c {
-					stats.Created.Starts++
-					fmt.Printf("[ ! ] start has been created from entry: id: '%s'; event: '%d', relay: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
-				}
-				stats.Imported.Starts++
-
-				// progress unit: entry processed
-				atomic.AddInt64(&processedItems64, 1)
-
-				if entry.EntryTime.Milliseconds() > 0 {
-					resultModel := startModel.Result{
-						Time:       entry.EntryTime.Duration,
-						ResultType: "registration",
-					}
-
-					_, _, err4 := sc.ImportResult(*newStart, resultModel)
-					if err4 != nil {
-						importError("relay registration processing failed", err)
-						continue
-					}
-					stats.Created.Results++
-					stats.Imported.Results++
-				}
-			}
+		relayNames := lenexRelayNames(team.Relays)
+		for i, relay := range team.Relays {
+			processRelayForTeam(*newTeam, relay, relayNames[i])
 		}
 	}
 
@@ -715,4 +655,39 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 	progress(95, "Finalizing import...")
 
 	return &stats, nil
+}
+
+// lenexRelayNames names the relays of a club: their own name or, as EasyWK exports them without one, the
+// relay number (see relayName). Relay numbers are unique per club and gender, but EasyWK sometimes exports
+// several relays of a club with the same number (IESC26: two "1"s per event); those get the next free number,
+// as start-service identifies relays by name and team.
+func lenexRelayNames(relays []elements.Relay) []string {
+	used := map[enums.EventGender]map[int]bool{}
+	for _, relay := range relays {
+		if used[relay.Gender] == nil {
+			used[relay.Gender] = map[int]bool{}
+		}
+		used[relay.Gender][relay.Number] = true
+	}
+
+	names := make([]string, len(relays))
+	seen := map[enums.EventGender]map[int]bool{}
+	for i, relay := range relays {
+		if name := strings.TrimSpace(relay.Name); name != "" {
+			names[i] = name
+			continue
+		}
+		if seen[relay.Gender] == nil {
+			seen[relay.Gender] = map[int]bool{}
+		}
+		number := relay.Number
+		if seen[relay.Gender][number] {
+			for number = 1; used[relay.Gender][number]; number++ {
+			}
+			used[relay.Gender][number] = true
+		}
+		seen[relay.Gender][number] = true
+		names[i] = relayName(number)
+	}
+	return names
 }

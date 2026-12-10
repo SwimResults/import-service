@@ -196,6 +196,8 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 	}
 
 	// TEAMS
+	teamsByDsvId := map[int]athleteModel.Team{}
+	teamsByName := map[string]athleteModel.Team{}
 	for _, team := range erg.Vereine {
 		team := athleteModel.Team{
 			Name:    team.Vereinsbezeichnung,
@@ -214,6 +216,10 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 		stats.Imported.Teams++
 		fmt.Printf("[ %c ] > id: %s, name: %s, part: %s\n", cs, newTeam.Identifier, newTeam.Name, newTeam.Participation)
+		teamsByName[team.Name] = *newTeam
+		if team.DsvId != 0 {
+			teamsByDsvId[team.DsvId] = *newTeam
+		}
 	}
 
 	fmt.Printf(" +==============================+ \n")
@@ -299,19 +305,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		starts = append(starts, *newStart)
 
 		if dsvResult.GrundDerNichtwertung != "" {
-			disqType := "disqualified"
-			switch dsvResult.GrundDerNichtwertung {
-			case "NA":
-				disqType = "dns"
-				break
-			case "AU":
-				disqType = "dnf"
-				break
-			case "ZU":
-				disqType = "time"
-				break
-			}
-			disqualification, created, err4 := dc.ImportDisqualification(start, dsvResult.Disqualifikationsbemerkung, disqType, time.UnixMicro(0))
+			disqualification, created, err4 := dc.ImportDisqualification(start, dsvResult.Disqualifikationsbemerkung, dsvDisqualificationType(dsvResult.GrundDerNichtwertung), time.UnixMicro(0))
 			if err4 != nil {
 				return &stats, err4
 			}
@@ -370,6 +364,105 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 	}
 
+	// RELAYS
+	type relayKey struct{ event, relayId int }
+	relayStarts := map[relayKey]startModel.Start{}
+
+	for _, dsvRelay := range erg.STErgebnis {
+		if dsvRelay.GrundDerNichtwertung == "AB" {
+			continue
+		}
+
+		if unusedEvents[dsvRelay.Wettkampfnummer] {
+			continue
+		}
+
+		if !IsEventImportable(dsvRelay.Wettkampfnummer, exclude, include) {
+			continue
+		}
+
+		team, found := teamsByDsvId[dsvRelay.Vereinskennzahl]
+		if !found || dsvRelay.Vereinskennzahl == 0 {
+			team = teamsByName[dsvRelay.Verein]
+		}
+
+		start := startModel.Start{
+			Meeting:          meeting,
+			Event:            dsvRelay.Wettkampfnummer,
+			AthleteMeetingId: dsvRelay.VeranstaltungsIdStaffel,
+			AthleteName:      relayName(dsvRelay.NummerDerMannschaft),
+			AthleteTeam:      team.Identifier,
+			AthleteTeamName:  dsvRelay.Verein,
+			Rank:             dsvRelay.Platz,
+			Certified:        true,
+			IsRelay:          true,
+		}
+		newStart, c, err := sc.ImportStart(start)
+		if err != nil {
+			return &stats, err
+		}
+		if c {
+			stats.Created.Starts++
+			fmt.Printf("[ ! ] relay start has been created: id: '%s'; event: '%d', relay: '%s' (%s)\n", newStart.Identifier, newStart.Event, newStart.AthleteName, newStart.AthleteTeamName)
+		}
+		stats.Imported.Starts++
+
+		relayStarts[relayKey{dsvRelay.Wettkampfnummer, dsvRelay.VeranstaltungsIdStaffel}] = *newStart
+
+		if dsvRelay.GrundDerNichtwertung != "" {
+			disqualification, created, err := dc.ImportDisqualification(*newStart, dsvRelay.Disqualifikationsbemerkung, dsvDisqualificationType(dsvRelay.GrundDerNichtwertung), time.UnixMicro(0))
+			if err != nil {
+				return &stats, err
+			}
+			if created {
+				stats.Created.Disqualifications++
+			}
+			stats.Imported.Disqualifications++
+			fmt.Printf("[ o ] > relay disqualification id: %s, type: %s, reason: %s\n", disqualification.Identifier, disqualification.Type, disqualification.Reason)
+		} else {
+			_, _, err = sc.ImportResult(*newStart, startModel.Result{
+				Time:       dsvRelay.Endzeit.Duration(),
+				ResultType: "result_list",
+			})
+			if err != nil {
+				return &stats, err
+			}
+			stats.Created.Results++
+			stats.Imported.Results++
+		}
+	}
+
+	for _, dsvLap := range erg.STZwischenzeit {
+		relayStart, found := relayStarts[relayKey{dsvLap.Wettkampfnummer, dsvLap.VeranstaltungsIdStaffel}]
+		if !found {
+			continue
+		}
+
+		_, _, err := sc.ImportResult(relayStart, startModel.Result{
+			Time:       dsvLap.Zwischenzeit.Duration(),
+			ResultType: "lap",
+			LapMeters:  dsvLap.Distanz,
+		})
+		if err != nil {
+			return &stats, err
+		}
+		stats.Created.Results++
+		stats.Imported.Results++
+	}
+
 	return &stats, nil
 
+}
+
+// dsvDisqualificationType maps the DSV "Grund der Nichtwertung" to a disqualification type
+func dsvDisqualificationType(reason string) string {
+	switch reason {
+	case "NA":
+		return "dns"
+	case "AU":
+		return "dnf"
+	case "ZU":
+		return "time"
+	}
+	return "disqualified"
 }
