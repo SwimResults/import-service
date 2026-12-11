@@ -1,0 +1,822 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LENEX version="3.0" created="2026-04-18T13:38:04">
+  <CONSTRUCTOR name="CPS-SCHWIMM" version="5.12.11 " registration="SC Magdeburg e.V.">
+    <CONTACT name="Hermann Josef Aretz" street="Vennstraße 30" city="Herzogenrath" zip="52134" country="DE" phone="+49 2407 96694" fax="+49 2407 916895" email="Aretz@cps-schwimm.de" />
+  </CONSTRUCTOR>
+  <MEETS>
+    <MEET name="35. BarmeniaGothaer &amp; friends 2026" city="Magdeburg" course="LCM" nation="GER" promoter="SC Magdeburg e.V." organizer="SC Magdeburg e.V." timing="AUTOMATIC">
+      <CONTACT name="SC Magdeburg" street="Virchowstr. 9" city="Magdeburg" zip="39104" country="DE" phone="+49 391 6624691" fax="+49 391 6624696" email="info@scm-schwimmen.de" />
+      <BANK accountholder="SC Magdeburg e.V." iban="DE60 8105 3272 0035 6300 57" name="Stadtsparkasse Magdeburg" bic="NOLADE21MDG" />
+      <AGEDATE type="YEAR" value="2026-04-17" />
+      <SESSIONS>
+        <SESSION date="2026-04-18" number="3">
+          <EVENTS>
+            <EVENT eventid="39" number="121" order="1" gender="F" round="FIN">
+              <SWIMSTYLE name="100 m Rücken" relaycount="1" distance="100" stroke="BACK" />
+              <AGEGROUPS>
+                <AGEGROUP agemax="-1" agemin="11" agegroupid="1" >
+                  <RANKINGS>
+                    <RANKING place="1" points="548" resultid="03900002" />
+                    <RANKING place="2" points="524" resultid="03900005" />
+                    <RANKING place="3" points="523" resultid="03900004" />
+                    <RANKING place="4" points="496" resultid="03900008" />
+                    <RANKING place="5" points="490" resultid="03900007" />
+                    <RANKING place="6" points="489" resultid="03900006" />
+                    <RANKING place="7" points="484" resultid="03900003" />
+                    <RANKING place="8" points="473" resultid="03900010" />
+                    <RANKING place="9" points="505" resultid="03900011" />
+                    <RANKING place="10" points="437" resultid="03900015" />
+                    <RANKING place="11" points="435" resultid="03900012" />
+                    <RANKING place="12" points="430" resultid="03900013" />
+                    <RANKING place="13" points="429" resultid="03900014" />
+                    <RANKING place="14" points="406" resultid="03900016" />
+                    <RANKING place="15" points="387" resultid="03900018" />
+                    <RANKING place="16" points="379" resultid="03900017" />
+                    <RANKING place="-1" points="0" resultid="03900001" />
+                    <RANKING place="-1" points="0" resultid="03900019" />
+                    <RANKING place="-1" points="0" resultid="03900020" />
+                  </RANKINGS>
+                </AGEGROUP>
+                <AGEGROUP agemax="15" agemin="11" agegroupid="2" >
+                  <RANKINGS>
+                    <RANKING place="1" points="548" resultid="03900002" />
+                    <RANKING place="2" points="524" resultid="03900005" />
+                    <RANKING place="3" points="523" resultid="03900004" />
+                    <RANKING place="4" points="496" resultid="03900008" />
+                    <RANKING place="5" points="490" resultid="03900007" />
+                    <RANKING place="6" points="489" resultid="03900006" />
+                    <RANKING place="7" points="484" resultid="03900003" />
+                    <RANKING place="8" points="505" resultid="03900011" />
+                    <RANKING place="9" points="437" resultid="03900015" />
+                    <RANKING place="10" points="435" resultid="03900012" />
+                    <RANKING place="11" points="430" resultid="03900013" />
+                    <RANKING place="12" points="429" resultid="03900014" />
+                    <RANKING place="13" points="406" resultid="03900016" />
+                    <RANKING place="14" points="387" resultid="03900018" />
+                    <RANKING place="15" points="379" resultid="03900017" />
+                    <RANKING place="-1" points="0" resultid="03900019" />
+                    <RANKING place="-1" points="0" resultid="03900020" />
+                  </RANKINGS>
+                </AGEGROUP>
+              </AGEGROUPS>
+            </EVENT>
+            <EVENT eventid="40" number="122" order="2" gender="M" round="FIN">
+              <SWIMSTYLE name="100 m Rücken" relaycount="1" distance="100" stroke="BACK" />
+              <AGEGROUPS>
+                <AGEGROUP agemax="-1" agemin="11" agegroupid="1" >
+                  <RANKINGS>
+                    <RANKING place="1" points="572" resultid="04000002" />
+                    <RANKING place="2" points="556" resultid="04000001" />
+                    <RANKING place="3" points="510" resultid="04000003" />
+                    <RANKING place="4" points="506" resultid="04000004" />
+                    <RANKING place="5" points="475" resultid="04000005" />
+                    <RANKING place="6" points="434" resultid="04000006" />
+                    <RANKING place="7" points="396" resultid="04000007" />
+                    <RANKING place="8" points="358" resultid="04000008" />
+                    <RANKING place="9" points="350" resultid="04000010" />
+                    <RANKING place="10" points="221" resultid="04000011" />
+                    <RANKING place="11" points="219" resultid="04000012" />
+                    <RANKING place="12" points="201" resultid="04000013" />
+                    <RANKING place="13" points="198" resultid="04000014" />
+                    <RANKING place="14" points="167" resultid="04000015" />
+                    <RANKING place="-1" points="0" resultid="04000009" />
+                  </RANKINGS>
+                </AGEGROUP>
+                <AGEGROUP agemax="15" agemin="11" agegroupid="2" >
+                  <RANKINGS>
+                    <RANKING place="1" points="510" resultid="04000003" />
+                    <RANKING place="2" points="506" resultid="04000004" />
+                    <RANKING place="3" points="434" resultid="04000006" />
+                    <RANKING place="4" points="396" resultid="04000007" />
+                    <RANKING place="5" points="358" resultid="04000008" />
+                    <RANKING place="6" points="350" resultid="04000010" />
+                    <RANKING place="7" points="221" resultid="04000011" />
+                    <RANKING place="8" points="219" resultid="04000012" />
+                    <RANKING place="9" points="201" resultid="04000013" />
+                    <RANKING place="10" points="198" resultid="04000014" />
+                    <RANKING place="11" points="167" resultid="04000015" />
+                    <RANKING place="-1" points="0" resultid="04000009" />
+                  </RANKINGS>
+                </AGEGROUP>
+              </AGEGROUPS>
+            </EVENT>
+          </EVENTS>
+          <JUDGES>
+            <JUDGE officialid="29" role="REF" />
+            <JUDGE officialid="33" role="REF" />
+            <JUDGE officialid="31" role="STA" />
+            <JUDGE officialid="38" role="STA" />
+            <JUDGE officialid="34" role="ANN" />
+            <JUDGE officialid="52" role="JOS" />
+            <JUDGE officialid="74" role="JOS" />
+            <JUDGE officialid="3" role="REC" />
+            <JUDGE officialid="6" role="CREC" />
+            <JUDGE officialid="3" role="CREC" />
+            <JUDGE officialid="49" role="FIN" />
+            <JUDGE officialid="57" role="FIN" />
+            <JUDGE officialid="46" role="FIN" />
+            <JUDGE officialid="75" role="FIN" />
+            <JUDGE officialid="43" role="FIN" />
+            <JUDGE officialid="42" role="CTIK" />
+            <JUDGE officialid="71" role="TIK" />
+            <JUDGE officialid="55" role="TIK" />
+            <JUDGE officialid="66" role="TIK" />
+            <JUDGE officialid="54" role="TIK" />
+            <JUDGE officialid="78" role="TIK" />
+            <JUDGE officialid="67" role="TIK" />
+            <JUDGE officialid="72" role="TIK" />
+            <JUDGE officialid="56" role="TIK" />
+            <JUDGE officialid="68" role="TIK" />
+            <JUDGE officialid="41" role="CIOT" />
+            <JUDGE officialid="47" role="IOT" />
+            <JUDGE officialid="40" role="IOT" />
+            <JUDGE officialid="45" role="IOT" />
+            <JUDGE officialid="39" role="IOT" />
+            <JUDGE officialid="36" role="IOT" />
+            <JUDGE officialid="37" role="IOT" />
+            <JUDGE officialid="30" role="OTH" />
+            <JUDGE officialid="63" role="OTH" />
+          </JUDGES>
+        </SESSION>
+      </SESSIONS>
+      <CLUBS>
+        <CLUB code="3580" name="SC Magdeburg" shortname="SC Magdeburg" nation="GER" region="13">
+          <ATHLETES>
+            <ATHLETE athleteid="98" birthdate="2009-01-01" firstname="Alina" lastname="Baievych" gender="F" nation="GER" license="392895">
+            </ATHLETE>
+            <ATHLETE athleteid="99" birthdate="2006-01-01" firstname="Julia Christine" lastname="Barth" gender="F" nation="GER" license="329294">
+            </ATHLETE>
+            <ATHLETE athleteid="100" birthdate="2010-01-01" firstname="Lisa Sophia" lastname="Barth" gender="F" nation="GER" license="377094">
+            </ATHLETE>
+            <ATHLETE athleteid="101" birthdate="2015-01-01" firstname="Magdalene" lastname="Bethge" gender="F" nation="GER" license="483654">
+            </ATHLETE>
+            <ATHLETE athleteid="102" birthdate="2015-01-01" firstname="Magdalena Elisabeth" lastname="Boczek" gender="F" nation="GER" license="471140">
+            </ATHLETE>
+            <ATHLETE athleteid="103" birthdate="2014-01-01" firstname="Oliver" lastname="Böhm" gender="M" nation="GER" license="470124">
+            </ATHLETE>
+            <ATHLETE athleteid="104" birthdate="2013-01-01" firstname="Enya" lastname="Bresler" gender="F" nation="GER" license="446717">
+            </ATHLETE>
+            <ATHLETE athleteid="105" birthdate="2015-01-01" firstname="Luise" lastname="Bröcker" gender="F" nation="GER" license="480042">
+            </ATHLETE>
+            <ATHLETE athleteid="106" birthdate="2013-01-01" firstname="Paul" lastname="Deckenbach" gender="M" nation="GER" license="453535">
+            </ATHLETE>
+            <ATHLETE athleteid="107" birthdate="2015-01-01" firstname="Viktoriia" lastname="Doroshenko" gender="F" nation="UKR" license="469370">
+            </ATHLETE>
+            <ATHLETE athleteid="108" birthdate="2011-01-01" firstname="Constantin" lastname="Fabian" gender="M" nation="GER" license="430675">
+            </ATHLETE>
+            <ATHLETE athleteid="109" birthdate="2009-01-01" firstname="Pauline" lastname="Fertig" gender="F" nation="GER" license="370140">
+            </ATHLETE>
+            <ATHLETE athleteid="110" birthdate="2014-01-01" firstname="Selina" lastname="Franke" gender="F" nation="GER" license="449356">
+            </ATHLETE>
+            <ATHLETE athleteid="111" birthdate="2015-01-01" firstname="Emilia" lastname="Fritsch" gender="F" nation="GER" license="455258">
+            </ATHLETE>
+            <ATHLETE athleteid="112" birthdate="2012-01-01" firstname="Laia" lastname="Gutiérrez Müller" gender="F" nation="GER" license="476631">
+            </ATHLETE>
+            <ATHLETE athleteid="113" birthdate="2011-01-01" firstname="Marlene" lastname="Himmel" gender="F" nation="GER" license="442520">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900005" status="" swimtime="00:01:10.83">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="114" birthdate="2014-01-01" firstname="Paula" lastname="Himmel" gender="F" nation="GER" license="453672">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900015" status="" swimtime="00:01:15.27">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="115" birthdate="2014-01-01" firstname="Maxim" lastname="Hofmann" gender="M" nation="GER" license="449829">
+            </ATHLETE>
+            <ATHLETE athleteid="116" birthdate="2012-01-01" firstname="Tessa" lastname="Horn" gender="F" nation="GER" license="440188">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900008" status="" swimtime="00:01:12.16">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="117" birthdate="2007-01-01" firstname="Niclas" lastname="Jäger" gender="M" nation="GER" license="353645">
+            </ATHLETE>
+            <ATHLETE athleteid="118" birthdate="1997-01-01" firstname="Moesha" lastname="Johnson" gender="F" nation="AUS" license="489968">
+            </ATHLETE>
+            <ATHLETE athleteid="119" birthdate="2007-01-01" firstname="Finn-Constantin" lastname="Kleinheinz" gender="M" nation="GER" license="363952">
+            </ATHLETE>
+            <ATHLETE athleteid="120" birthdate="2015-01-01" firstname="Lotta" lastname="Kohlrusch" gender="F" nation="GER" license="469657">
+            </ATHLETE>
+            <ATHLETE athleteid="121" birthdate="2008-01-01" firstname="Ivan" lastname="Korolev" gender="M" nation="GER" license="376805">
+            </ATHLETE>
+            <ATHLETE athleteid="122" birthdate="2012-01-01" firstname="Daria" lastname="Kotelnytska" gender="F" nation="UKR" license="455829">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900011" status="" swimtime="00:01:11.73">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="123" birthdate="2015-01-01" firstname="Emma Paulina" lastname="Küster" gender="F" nation="GER" license="459745">
+            </ATHLETE>
+            <ATHLETE athleteid="124" birthdate="2011-01-01" firstname="Artemiy" lastname="Kuzmin" gender="M" nation="GER" license="426385">
+            </ATHLETE>
+            <ATHLETE athleteid="125" birthdate="2014-01-01" firstname="Nils Matteo" lastname="Lawitzke" gender="M" nation="GER" license="470130">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000011" status="" swimtime="00:01:25.26">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="126" birthdate="2015-01-01" firstname="Richard Otto" lastname="Lohfink" gender="M" nation="GER" license="447134">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000015" status="" swimtime="00:01:33.68">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="127" birthdate="2013-01-01" firstname="Emil" lastname="Lüddecke" gender="M" nation="GER" license="463238">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000008" status="" swimtime="00:01:12.67">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="128" birthdate="2013-01-01" firstname="Maximilian" lastname="Mohr" gender="M" nation="GER" license="453676">
+            </ATHLETE>
+            <ATHLETE athleteid="129" birthdate="2012-01-01" firstname="Laura Charlotte" lastname="Mühlbauer" gender="F" nation="GER" license="449363">
+            </ATHLETE>
+            <ATHLETE athleteid="130" birthdate="2014-01-01" firstname="Jannis" lastname="Müller" gender="M" nation="GER" license="465820">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000010" status="" swimtime="00:01:13.21">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="131" birthdate="2009-01-01" firstname="Mattis" lastname="Nebelung" gender="M" nation="GER" license="369734">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000001" status="" swimtime="00:01:02.72">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="132" birthdate="2009-01-01" firstname="Ole" lastname="Piewek" gender="M" nation="GER" license="370137">
+            </ATHLETE>
+            <ATHLETE athleteid="133" birthdate="2013-01-01" firstname="Marie" lastname="Preuß" gender="F" nation="GER" license="442524">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900012" status="" swimtime="00:01:15.37">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="134" birthdate="2014-01-01" firstname="Stella Shirly" lastname="Raguschke" gender="F" nation="GER" license="469355">
+            </ATHLETE>
+            <ATHLETE athleteid="135" birthdate="2014-01-01" firstname="Paul" lastname="Roeper" gender="M" nation="GER" license="493309">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000014" status="" swimtime="00:01:28.52">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="136" birthdate="2008-01-01" firstname="Linda" lastname="Roth" gender="F" nation="GER" license="366827">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900001" status="WDR" swimtime="00:00:00.00">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="137" birthdate="2014-01-01" firstname="Amy Sue" lastname="Rüger" gender="F" nation="GER" license="446724">
+            </ATHLETE>
+            <ATHLETE athleteid="138" birthdate="2012-01-01" firstname="Anton" lastname="Schmid" gender="M" nation="GER" license="414158">
+            </ATHLETE>
+            <ATHLETE athleteid="139" birthdate="2010-01-01" firstname="Paul" lastname="Schmidt" gender="M" nation="GER" license="409854">
+            </ATHLETE>
+            <ATHLETE athleteid="140" birthdate="2013-01-01" firstname="Toni" lastname="Schreiber" gender="M" nation="GER" license="442728">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000007" status="" swimtime="00:01:10.22">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="141" birthdate="2014-01-01" firstname="Willi" lastname="Schwedler" gender="M" nation="GER" license="445877">
+            </ATHLETE>
+            <ATHLETE athleteid="142" birthdate="2012-01-01" firstname="Katharina" lastname="Slach" gender="F" nation="GER" license="436752">
+            </ATHLETE>
+            <ATHLETE athleteid="143" birthdate="2013-01-01" firstname="Kiki Marlen" lastname="Staack" gender="F" nation="GER" license="459682">
+            </ATHLETE>
+            <ATHLETE athleteid="144" birthdate="2015-01-01" firstname="Sophia" lastname="Tippelt" gender="F" nation="GER" license="447135">
+            </ATHLETE>
+            <ATHLETE athleteid="145" birthdate="2012-01-01" firstname="Laura Eszter" lastname="Toth" gender="F" nation="GER" license="436388">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900007" status="" swimtime="00:01:12.43">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="146" birthdate="2009-01-01" firstname="Leander-Tharus" lastname="Tunc" gender="M" nation="GER" license="398946">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000002" status="" swimtime="00:01:02.14">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="147" birthdate="1997-01-01" firstname="Florian" lastname="Wellbrock" gender="M" nation="GER" license="201392">
+            </ATHLETE>
+            <ATHLETE athleteid="148" birthdate="2010-01-01" firstname="Lilli" lastname="Werner" gender="F" nation="GER" license="430319">
+            </ATHLETE>
+            <ATHLETE athleteid="149" birthdate="2005-01-01" firstname="Maya" lastname="Werner" gender="F" nation="GER" license="336631">
+            </ATHLETE>
+            <ATHLETE athleteid="150" birthdate="2010-01-01" firstname="Maximilian" lastname="Wiemer" gender="M" nation="GER" license="409856">
+            </ATHLETE>
+            <ATHLETE athleteid="151" birthdate="2011-01-01" firstname="Eva" lastname="Woitag" gender="F" nation="GER" license="387151">
+            </ATHLETE>
+            <ATHLETE athleteid="152" birthdate="2014-01-01" firstname="Claas" lastname="Zimmermann" gender="M" nation="GER" license="459680">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3261" name="SV Nordhausen 90" shortname="SV Nordhausen 90" nation="GER" region="16">
+          <ATHLETES>
+            <ATHLETE athleteid="2" birthdate="2014-01-01" firstname="Frida" lastname="Flagmeyer" gender="F" nation="GER" license="448053">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="6712" name="SGS Barsinghausen" shortname="SGS Barsinghausen" nation="GER" region="09">
+          <ATHLETES>
+            <ATHLETE athleteid="4" birthdate="2008-01-01" firstname="Mauro" lastname="Balzani" gender="M" nation="GER" license="403369">
+            </ATHLETE>
+            <ATHLETE athleteid="5" birthdate="2004-01-01" firstname="Jennifer" lastname="Busch" gender="F" nation="GER" license="317269">
+            </ATHLETE>
+            <ATHLETE athleteid="6" birthdate="2011-01-01" firstname="Leonard" lastname="Emmerich" gender="M" nation="GER" license="457935">
+            </ATHLETE>
+            <ATHLETE athleteid="7" birthdate="2011-01-01" firstname="Maya" lastname="Fischmann" gender="F" nation="GER" license="451186">
+            </ATHLETE>
+            <ATHLETE athleteid="8" birthdate="2009-01-01" firstname="Nellie" lastname="Freise" gender="F" nation="GER" license="412633">
+            </ATHLETE>
+            <ATHLETE athleteid="9" birthdate="2008-01-01" firstname="Noah Conrad" lastname="Hagemeister" gender="M" nation="GER" license="430699">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000005" status="" swimtime="00:01:06.10">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="10" birthdate="2008-01-01" firstname="Felix" lastname="Kebeiks" gender="M" nation="GER" license="476404">
+            </ATHLETE>
+            <ATHLETE athleteid="11" birthdate="2012-01-01" firstname="Emma" lastname="Klöber" gender="F" nation="GER" license="439404">
+            </ATHLETE>
+            <ATHLETE athleteid="12" birthdate="2011-01-01" firstname="Noelia" lastname="Krampen" gender="F" nation="" license="427448">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900013" status="" swimtime="00:01:15.67">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="13" birthdate="2009-01-01" firstname="Tom" lastname="Schade" gender="M" nation="GER" license="397605">
+            </ATHLETE>
+            <ATHLETE athleteid="14" birthdate="2010-01-01" firstname="Yuna Amalia" lastname="Schmidt" gender="F" nation="GER" license="412642">
+            </ATHLETE>
+            <ATHLETE athleteid="15" birthdate="2009-01-01" firstname="Clara Helene" lastname="Westphale" gender="F" nation="GER" license="395682">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900010" status="" swimtime="00:01:13.31">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="16" birthdate="2009-01-01" firstname="Danesh" lastname="Yaghobi" gender="M" nation="GER" license="397611">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3513" name="SV Wiking Kiel" shortname="SV Wiking Kiel" nation="GER" region="14">
+          <ATHLETES>
+            <ATHLETE athleteid="18" birthdate="2009-01-01" firstname="Yushin" lastname="Omote" gender="M" nation="GER" license="399999">
+            </ATHLETE>
+            <ATHLETE athleteid="19" birthdate="2010-01-01" firstname="Piet" lastname="Siewertsen" gender="M" nation="GER" license="431594">
+            </ATHLETE>
+            <ATHLETE athleteid="20" birthdate="2008-01-01" firstname="Jolie" lastname="Sobottka" gender="F" nation="GER" license="404150">
+            </ATHLETE>
+            <ATHLETE athleteid="21" birthdate="2012-01-01" firstname="Paul" lastname="Sturm" gender="M" nation="GER" license="446482">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="5129" name="SV Neptun Kiel" shortname="SV Neptun Kiel" nation="GER" region="14">
+          <ATHLETES>
+            <ATHLETE athleteid="22" birthdate="2008-01-01" firstname="Phibie-Frederike" lastname="Dücker" gender="F" nation="GER" license="386729">
+            </ATHLETE>
+            <ATHLETE athleteid="23" birthdate="2009-01-01" firstname="Julian" lastname="Inatsu" gender="M" nation="GER" license="400000">
+            </ATHLETE>
+            <ATHLETE athleteid="24" birthdate="2008-01-01" firstname="Levke" lastname="Krüger" gender="F" nation="GER" license="397492">
+            </ATHLETE>
+            <ATHLETE athleteid="25" birthdate="2012-01-01" firstname="Rieke" lastname="Krüger" gender="F" nation="GER" license="408719">
+            </ATHLETE>
+            <ATHLETE athleteid="26" birthdate="2012-01-01" firstname="Tino" lastname="Riecken" gender="M" nation="" license="442207">
+            </ATHLETE>
+            <ATHLETE athleteid="27" birthdate="2014-01-01" firstname="Amelie" lastname="Rother" gender="F" nation="GER" license="473316">
+            </ATHLETE>
+            <ATHLETE athleteid="28" birthdate="2012-01-01" firstname="Karolin" lastname="Schlotfeldt" gender="F" nation="GER" license="474837">
+            </ATHLETE>
+            <ATHLETE athleteid="29" birthdate="2004-01-01" firstname="Hans Mathis" lastname="Sommer" gender="M" nation="GER" license="324659">
+            </ATHLETE>
+            <ATHLETE athleteid="30" birthdate="2009-01-01" firstname="Lotta Marie" lastname="Stratmann" gender="F" nation="GER" license="398686">
+            </ATHLETE>
+            <ATHLETE athleteid="31" birthdate="2011-01-01" firstname="Frieda" lastname="Voss" gender="F" nation="" license="433402">
+            </ATHLETE>
+            <ATHLETE athleteid="32" birthdate="2013-01-01" firstname="Ella" lastname="Weber" gender="F" nation="GER" license="473789">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900018" status="" swimtime="00:01:18.33">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="6784" name="SG Stormarn Barsbüttel" shortname="SG Stormarn Barsbütt" nation="GER" region="14">
+          <ATHLETES>
+            <ATHLETE athleteid="34" birthdate="2008-01-01" firstname="Vivien Joelle" lastname="Häming" gender="F" nation="GER" license="352304">
+            </ATHLETE>
+            <ATHLETE athleteid="35" birthdate="2008-01-01" firstname="Roland" lastname="Kletschkowski" gender="M" nation="GER" license="407470">
+            </ATHLETE>
+            <ATHLETE athleteid="36" birthdate="2009-01-01" firstname="Carla Antonia" lastname="Kummereincke" gender="F" nation="" license="400071">
+            </ATHLETE>
+            <ATHLETE athleteid="37" birthdate="2009-01-01" firstname="Felix Maxim" lastname="Lück" gender="M" nation="GER" license="400342">
+            </ATHLETE>
+            <ATHLETE athleteid="38" birthdate="2008-01-01" firstname="Leni" lastname="Schumacher" gender="F" nation="GER" license="377998">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="4113" name="SGS Hamburg" shortname="SGS Hamburg" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="40" birthdate="2013-01-01" firstname="Joris" lastname="Kopp" gender="M" nation="GER" license="490331">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000006" status="" swimtime="00:01:08.13">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="41" birthdate="2011-01-01" firstname="Taron" lastname="Kopp" gender="M" nation="GER" license="490332">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="4099" name="Hamburger SC" shortname="Hamburger SC" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="43" birthdate="2012-01-01" firstname="Nessim Noah" lastname="Bassen" gender="M" nation="GER" license="436268">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000004" status="" swimtime="00:01:04.75">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="44" birthdate="2012-01-01" firstname="Nia" lastname="Freundlieb" gender="F" nation="GER" license="451740">
+            </ATHLETE>
+            <ATHLETE athleteid="45" birthdate="2012-01-01" firstname="Lamarana" lastname="Jalloh" gender="M" nation="GER" license="437201">
+            </ATHLETE>
+            <ATHLETE athleteid="46" birthdate="2011-01-01" firstname="Henri" lastname="Labarre" gender="M" nation="GER" license="426308">
+            </ATHLETE>
+            <ATHLETE athleteid="47" birthdate="2012-01-01" firstname="Jesper" lastname="Matzen" gender="M" nation="GER" license="435969">
+            </ATHLETE>
+            <ATHLETE athleteid="48" birthdate="2012-01-01" firstname="Lucia" lastname="vom Hofe" gender="F" nation="GER" license="444588">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900017" status="" swimtime="00:01:18.90">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="49" birthdate="2013-01-01" firstname="Malon" lastname="Vos" gender="M" nation="GER" license="453763">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="4997" name="SG Hamburg-West" shortname="SG Hamburg-West" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="51" birthdate="2012-01-01" firstname="Emma Marie" lastname="Schmidt" gender="F" nation="GER" license="440708">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="7291" name="AMTV-WTB Hamburg" shortname="AMTV-WTB Hamburg" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="53" birthdate="2012-01-01" firstname="Victoria" lastname="Buck" gender="F" nation="GER" license="450428">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3475" name="Niendorfer TSV" shortname="Niendorfer TSV" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="55" birthdate="2011-01-01" firstname="Gibran" lastname="Arroum" gender="M" nation="" license="429328">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3278" name="WSG Jena-Lobeda" shortname="WSG Jena-Lobeda" nation="GER" region="16">
+          <ATHLETES>
+            <ATHLETE athleteid="57" birthdate="2010-01-01" firstname="Litonya Evangeline" lastname="Möbius" gender="F" nation="GER" license="423551">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3485" name="Ratzeburger SV von 1862" shortname="Ratzeburger SV von 1" nation="GER" region="14">
+          <ATHLETES>
+            <ATHLETE athleteid="58" birthdate="2012-01-01" firstname="Lucy" lastname="Käding" gender="F" nation="GER" license="439493">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900004" status="" swimtime="00:01:10.90">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="4026" name="VfV Hildesheim" shortname="VfV Hildesheim" nation="GER" region="09">
+          <ATHLETES>
+            <ATHLETE athleteid="59" birthdate="2011-01-01" firstname="Ziko" lastname="Akin" gender="M" nation="GER" license="448136">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="7098" name="Union 1861 Schönebeck" shortname="Union 1861 Schönebec" nation="GER" region="13">
+          <ATHLETES>
+            <ATHLETE athleteid="61" birthdate="2006-01-01" firstname="Wenke" lastname="Bansemir" gender="F" nation="GER" license="346066">
+            </ATHLETE>
+            <ATHLETE athleteid="62" birthdate="2011-01-01" firstname="Lotta" lastname="Böhm" gender="F" nation="GER" license="409976">
+            </ATHLETE>
+            <ATHLETE athleteid="63" birthdate="2014-01-01" firstname="Mila Juleen" lastname="Müller" gender="F" nation="GER" license="484111">
+            </ATHLETE>
+            <ATHLETE athleteid="64" birthdate="2010-01-01" firstname="Vincent" lastname="Schasse" gender="M" nation="GER" license="406507">
+            </ATHLETE>
+            <ATHLETE athleteid="65" birthdate="2009-01-01" firstname="Tom Dirk" lastname="Seppelt" gender="M" nation="GER" license="401621">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="4991" name="TSG Darmstadt" shortname="TSG Darmstadt" nation="GER" region="07">
+          <ATHLETES>
+            <ATHLETE athleteid="66" birthdate="1998-01-01" firstname="Lisa" lastname="Tertsch" gender="F" nation="GER" license="260362">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3351" name="Post SV Leipzig" shortname="Post SV Leipzig" nation="GER" region="12">
+          <ATHLETES>
+            <ATHLETE athleteid="68" birthdate="2015-01-01" firstname="Mia Hilde" lastname="Herrmann Torres" gender="F" nation="GER" license="467423">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900019" status="WDR" swimtime="00:00:00.00">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="69" birthdate="2015-01-01" firstname="Judith" lastname="Leclerque" gender="F" nation="GER" license="467426">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900020" status="WDR" swimtime="00:00:00.00">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="70" birthdate="2016-01-01" firstname="Ina" lastname="Meißner" gender="F" nation="GER" license="483477">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="5757" name="SG HT16 Hamburg" shortname="SG HT16 Hamburg" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="72" birthdate="2011-01-01" firstname="Paul" lastname="Adam" gender="M" nation="GER" license="429204">
+            </ATHLETE>
+            <ATHLETE athleteid="73" birthdate="2012-01-01" firstname="Lina Sophie" lastname="Bippen" gender="F" nation="GER" license="444613">
+            </ATHLETE>
+            <ATHLETE athleteid="74" birthdate="2011-01-01" firstname="Liv" lastname="Brügmann" gender="F" nation="GER" license="401536">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900002" status="" swimtime="00:01:09.80">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="75" birthdate="2011-01-01" firstname="Tom" lastname="Döpelheuer" gender="M" nation="GER" license="426435">
+            </ATHLETE>
+            <ATHLETE athleteid="76" birthdate="2011-01-01" firstname="Mira" lastname="Kalweit" gender="F" nation="GER" license="425511">
+            </ATHLETE>
+            <ATHLETE athleteid="77" birthdate="2011-01-01" firstname="Lilly" lastname="Mc Clurg Tilling" gender="F" nation="GER" license="426331">
+            </ATHLETE>
+            <ATHLETE athleteid="78" birthdate="2013-01-01" firstname="Carlotta" lastname="Puttkammer" gender="F" nation="GER" license="453487">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900014" status="" swimtime="00:01:15.70">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3571" name="HSV Wernigerode 2002" shortname="HSV Wernigerode 2002" nation="GER" region="13">
+          <ATHLETES>
+            <ATHLETE athleteid="79" birthdate="2012-01-01" firstname="Lotte" lastname="Schupp" gender="F" nation="GER" license="437302">
+            </ATHLETE>
+            <ATHLETE athleteid="80" birthdate="2013-01-01" firstname="Neele" lastname="Schupp" gender="F" nation="GER" license="437303">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="7288" name="VSB 1980 Magdeburg" shortname="VSB 1980 Magdeburg" nation="GER" region="13">
+          <ATHLETES>
+            <ATHLETE athleteid="82" birthdate="2003-01-01" firstname="Pascal-Andreas" lastname="Rentsch" gender="M" nation="GER" license="434836">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3593" name="SV Halle / Saale" shortname="SV Halle / Saale" nation="GER" region="13">
+          <ATHLETES>
+            <ATHLETE athleteid="84" birthdate="2012-01-01" firstname="Friedrich" lastname="Aumann" gender="M" nation="GER" license="433770">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000009" status="WDR" swimtime="00:00:00.00">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="85" birthdate="2013-01-01" firstname="Pauline" lastname="Gebhardt" gender="F" nation="GER" license="445340">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900003" status="" swimtime="00:01:12.76">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="86" birthdate="2013-01-01" firstname="Vincent" lastname="Götze" gender="M" nation="GER" license="448825">
+            </ATHLETE>
+            <ATHLETE athleteid="87" birthdate="2010-01-01" firstname="Fiona Sophie" lastname="Hilbich" gender="F" nation="GER" license="419502">
+            </ATHLETE>
+            <ATHLETE athleteid="88" birthdate="2014-01-01" firstname="Tom" lastname="Kiessler" gender="M" nation="GER" license="466999">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000013" status="" swimtime="00:01:28.05">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="89" birthdate="2012-01-01" firstname="Swenja" lastname="Köhler" gender="F" nation="GER" license="434391">
+            </ATHLETE>
+            <ATHLETE athleteid="90" birthdate="2013-01-01" firstname="Nele" lastname="Müller" gender="F" nation="GER" license="449563">
+            </ATHLETE>
+            <ATHLETE athleteid="91" birthdate="2014-01-01" firstname="Elias" lastname="Quickert" gender="M" nation="GER" license="467018">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000012" status="" swimtime="00:01:25.50">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="92" birthdate="2013-01-01" firstname="Lucia Sophie" lastname="Schröter" gender="F" nation="GER" license="440281">
+            </ATHLETE>
+            <ATHLETE athleteid="93" birthdate="2011-01-01" firstname="Jakob" lastname="Stark" gender="M" nation="" license="413607">
+            </ATHLETE>
+            <ATHLETE athleteid="94" birthdate="2012-01-01" firstname="Fynn Valentin" lastname="Tanke" gender="M" nation="GER" license="448146">
+            </ATHLETE>
+            <ATHLETE athleteid="95" birthdate="2012-01-01" firstname="Fabian" lastname="Tietje" gender="M" nation="GER" license="434342">
+            </ATHLETE>
+            <ATHLETE athleteid="96" birthdate="2013-01-01" firstname="Konrad" lastname="Vinz" gender="M" nation="GER" license="450459">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="4094" name="Farmsener TV" shortname="Farmsener TV" nation="GER" region="06">
+          <ATHLETES>
+            <ATHLETE athleteid="154" birthdate="2012-01-01" firstname="Lennja Sofia" lastname="Hansen" gender="F" nation="GER" license="450427">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900006" status="" swimtime="00:01:12.49">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="3603" name="SSV 70 Halle-Neustadt" shortname="SSV 70 Halle-Neustad" nation="GER" region="13">
+          <ATHLETES>
+            <ATHLETE athleteid="156" birthdate="2013-01-01" firstname="Luzie" lastname="Petzold" gender="F" nation="GER" license="450925">
+            </ATHLETE>
+            <ATHLETE athleteid="157" birthdate="2014-01-01" firstname="Jakob" lastname="Rüssel" gender="M" nation="GER" license="464815">
+            </ATHLETE>
+            <ATHLETE athleteid="158" birthdate="2014-01-01" firstname="Niklas" lastname="Rüssel" gender="M" nation="GER" license="464816">
+            </ATHLETE>
+            <ATHLETE athleteid="159" birthdate="2014-01-01" firstname="Emma Leni" lastname="Schulz" gender="F" nation="GER" license="450929">
+              <RESULTS>
+                <RESULT eventid="39" resultid="03900016" status="" swimtime="00:01:17.13">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+            <ATHLETE athleteid="160" birthdate="2013-01-01" firstname="Jannik" lastname="Zorn" gender="M" nation="GER" license="450934">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="0000" name="Patriot Celakovice" shortname="Patriot Celakovice" nation="CZE">
+          <ATHLETES>
+            <ATHLETE athleteid="163" birthdate="2011-01-01" firstname="Sebastian" lastname="Smid" gender="M" nation="" license="">
+              <RESULTS>
+                <RESULT eventid="40" resultid="04000003" status="" swimtime="00:01:04.57">
+                </RESULT>
+              </RESULTS>
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="5637" name="Zehlendorfer TSV von 1888" shortname="Zehlendorfer TSV von" nation="GER" region="03">
+          <ATHLETES>
+            <ATHLETE athleteid="164" birthdate="2009-01-01" firstname="Annie" lastname="Ebermann" gender="F" nation="GER" license="460027">
+            </ATHLETE>
+          </ATHLETES>
+          <RELAYS>
+          </RELAYS>
+          <OFFICIALS>
+          </OFFICIALS>
+        </CLUB>
+        <CLUB code="0000" name="no clubname">
+          <OFFICIALS>
+            <OFFICIAL lastname="Pozorski" firstname="Bernd" gender="M" officialid="3" />
+            <OFFICIAL lastname="Kraus" firstname="Carolina" gender="W" officialid="6" />
+            <OFFICIAL lastname="Busch" firstname="Oliver" gender="M" officialid="29" />
+            <OFFICIAL lastname="Matzke" firstname="Kevin" gender="M" officialid="30" />
+            <OFFICIAL lastname="Rolle" firstname="Frank" gender="M" officialid="31" />
+            <OFFICIAL lastname="Haberland" firstname="Chiara" gender="W" officialid="32" />
+            <OFFICIAL lastname="Zwirner" firstname="Stephanie" gender="W" officialid="33" />
+            <OFFICIAL lastname="Bernhardt" firstname="Steffen" gender="M" officialid="34" />
+            <OFFICIAL lastname="Bartz" firstname="Sebastian" gender="M" officialid="35" />
+            <OFFICIAL lastname="Bethge" firstname="Stefanie" gender="W" officialid="36" />
+            <OFFICIAL lastname="Jadczewski-Staack" firstname="Kerstin" gender="W" officialid="37" />
+            <OFFICIAL lastname="Naumann" firstname="Kai" gender="M" officialid="38" />
+            <OFFICIAL lastname="Küster" firstname="Nike Helene" gender="W" officialid="39" />
+            <OFFICIAL lastname="Lawitzke" firstname="Anne" gender="W" officialid="40" />
+            <OFFICIAL lastname="Marquardt" firstname="Andrea" gender="W" officialid="41" />
+            <OFFICIAL lastname="Mohr" firstname="Marco" gender="M" officialid="42" />
+            <OFFICIAL lastname="Schäfer" firstname="Boris" gender="M" officialid="43" />
+            <OFFICIAL lastname="Haberland" firstname="Mia" gender="W" officialid="44" />
+            <OFFICIAL lastname="Schmidt" firstname="Sybilla" gender="W" officialid="45" />
+            <OFFICIAL lastname="Schöndube" firstname="André" gender="M" officialid="46" />
+            <OFFICIAL lastname="Staack" firstname="Mirko" gender="M" officialid="47" />
+            <OFFICIAL lastname="Heese" firstname="Laura" gender="W" officialid="48" />
+            <OFFICIAL lastname="Schwedler" firstname="Andy" gender="M" officialid="49" />
+            <OFFICIAL lastname="Hauschild" firstname="Alexander" gender="M" officialid="50" />
+            <OFFICIAL lastname="Möhring" firstname="Florian" gender="M" officialid="51" />
+            <OFFICIAL lastname="Gutjahr" firstname="Sven" gender="M" officialid="52" />
+            <OFFICIAL lastname="Sändig" firstname="Eva Luise" gender="W" officialid="53" />
+            <OFFICIAL lastname="Koch" firstname="Peter" gender="M" officialid="54" />
+            <OFFICIAL lastname="Preuß" firstname="Sandra" gender="W" officialid="55" />
+            <OFFICIAL lastname="Schröter" firstname="Yvonne" gender="W" officialid="56" />
+            <OFFICIAL lastname="Nebelung" firstname="Ulrike" gender="W" officialid="57" />
+            <OFFICIAL lastname="Gärtner" firstname="Paul" gender="M" officialid="58" />
+            <OFFICIAL lastname="Kohlrusch" firstname="Yvonne" gender="W" officialid="59" />
+            <OFFICIAL lastname="Schütz" firstname="Marc" gender="M" officialid="60" />
+            <OFFICIAL lastname="Tippelt" firstname="Susanne" gender="W" officialid="61" />
+            <OFFICIAL lastname="Bethge" firstname="Martha" gender="W" officialid="63" />
+            <OFFICIAL lastname="Flagmeyer" firstname="Tina" gender="W" officialid="64" />
+            <OFFICIAL lastname="Lassova" firstname="Jana" officialid="66" />
+            <OFFICIAL lastname="Lassova" firstname="Martina" officialid="67" />
+            <OFFICIAL lastname="Heinstadt" firstname="Bianca" officialid="68" />
+            <OFFICIAL lastname="Emmerich" firstname="Katharina" officialid="69" />
+            <OFFICIAL lastname="Sturm" firstname="Julia" officialid="71" />
+            <OFFICIAL lastname="Lassov" firstname="Adam" officialid="72" />
+            <OFFICIAL lastname="Lassova" firstname="Kristina" officialid="73" />
+            <OFFICIAL lastname="Krüger" firstname="Nicole" officialid="74" />
+            <OFFICIAL lastname="Krampen" firstname="Sandra" officialid="75" />
+            <OFFICIAL lastname="Rüssel" firstname="Nicole" officialid="77" />
+            <OFFICIAL lastname="Gebhardt" firstname="Anja" officialid="78" />
+          </OFFICIALS>
+        </CLUB>
+      </CLUBS>
+    </MEET>
+  </MEETS>
+</LENEX>

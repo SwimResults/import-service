@@ -271,8 +271,7 @@ func TestImportLenexFile_Relays(t *testing.T) {
 			assert.Equal(t, float64(1), s["rank"])
 			ranks := s["ranks"].([]any)
 			require.Len(t, ranks, 1)
-			ranking := ranks[0].(map[string]any)["ranking"].(map[string]any)
-			assert.NotEmpty(t, ranking["_id"])
+			assert.NotEmpty(t, ranks[0].(map[string]any)["ranking_id"])
 		}
 		if s["athlete_name"] == "Mixed A" {
 			_, hasRank := s["rank"]
