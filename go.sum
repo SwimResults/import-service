@@ -111,8 +111,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/swimresults/service-core v0.9.3 h1:tz50DgmDABjMwKDWXH5TEEtj/f7RImxNqVKPhkhSK2g=
 github.com/swimresults/service-core v0.9.3/go.mod h1:z8ywRluddSZBynCS2mW9Sgp3XCk84UDF9uziGRxmkTs=
-github.com/swimresults/swimresults-api v0.6.0 h1:sDvR/Hs+kkW3f4EInfu4rRCO6ljDPUgTaVN4m7d7JgE=
-github.com/swimresults/swimresults-api v0.6.0/go.mod h1:h+cysoQpLJIUmHNQEdSBuSzWifW82VcZazpUihgTxuE=
+github.com/swimresults/swimresults-api v0.11.0 h1:1QNMKQ147GSXG3NJqf5sqvfzcttl+AKVO7+aoMQiFn0=
+github.com/swimresults/swimresults-api v0.11.0/go.mod h1:h+cysoQpLJIUmHNQEdSBuSzWifW82VcZazpUihgTxuE=
 github.com/tidwall/gjson v1.14.2/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
 github.com/tidwall/gjson v1.14.4 h1:uo0p8EbA09J7RQaflQ1aBRffTR7xedD2bcIVSYxLnkM=
 github.com/tidwall/gjson v1.14.4/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=

@@ -180,18 +180,11 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 		resultRanks := ranks[result.ResultId]
 
-		rankValue := 0
-		for _, rank := range resultRanks {
-			if rank.Rank > 0 && (rankValue == 0 || rankValue > rank.Rank) {
-				rankValue = rank.Rank
-			}
-		}
-
 		start := base
 		start.Event = eventNumber
 		start.HeatNumber = heatNumber
 		start.Lane = result.Lane
-		start.Rank = rankValue // legacy field and for meetings without lenex or dsv import
+		start.Rank = bestPlace(resultRanks) // best place; start-service also derives it from ranks
 		start.Certified = true
 		start.Ranks = resultRanks // all ranks with their ranking id, so no separate rank import necessary
 		start.Points = result.Points
@@ -440,7 +433,7 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 				}
 
 				// AGE GROUP IMPORT
-				for _, ageGroup := range event.AgeGroups {
+				for ageGroupIndex, ageGroup := range event.AgeGroups {
 					processedItems++
 
 					// <AGEGROUP agemax="15" agemin="10" agegroupid="1" /> -> 2011 - 2016
@@ -458,13 +451,14 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 					}
 
 					importRanking := startModel.Ranking{
-						Meeting: meeting,
-						Event:   event.Number,
-						MinAge:  strconv.Itoa(minAge),
-						MaxAge:  strconv.Itoa(maxAge),
-						IsYear:  true,
-						Name:    ageGroup.Name,
-						LenexId: strconv.Itoa(ageGroup.AgeGroupId),
+						Meeting:  meeting,
+						Event:    event.Number,
+						MinAge:   strconv.Itoa(minAge),
+						MaxAge:   strconv.Itoa(maxAge),
+						IsYear:   true,
+						Name:     ageGroup.Name,
+						LenexId:  strconv.Itoa(ageGroup.AgeGroupId),
+						Ordering: ageGroupIndex + 1,
 					}
 
 					switch ageGroup.Gender {
@@ -498,17 +492,7 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 					stats.Imported.AgeGroups++
 
 					// COLLECT RANKS
-					for _, ranking := range ageGroup.Rankings {
-						if ranking.Place <= 0 {
-							continue
-						}
-						rank := startModel.Rank{
-							Rank:    ranking.Place,
-							Ranking: *newRanking,
-						}
-
-						ranks[ranking.ResultId] = append(ranks[ranking.ResultId], rank)
-					}
+					addLenexRanks(ranks, ageGroup, newRanking.Identifier)
 
 				}
 
@@ -690,4 +674,26 @@ func lenexRelayNames(relays []elements.Relay) []string {
 		names[i] = relayName(number)
 	}
 	return names
+}
+
+// addLenexRanks collects the places of one AGEGROUP by result id. Place -1 (DSQ, DNS, withdrawn) keeps the result in
+// the ranking without a place (rank 0).
+func addLenexRanks(ranks map[int][]startModel.Rank, ageGroup elements.AgeGroup, rankingId startModel.ObjectId) {
+	for _, ranking := range ageGroup.Rankings {
+		ranks[ranking.ResultId] = append(ranks[ranking.ResultId], startModel.Rank{
+			Rank:      max(ranking.Place, 0),
+			RankingId: rankingId,
+		})
+	}
+}
+
+// bestPlace is the lowest place above 0 of the ranks, 0 if none has a place
+func bestPlace(ranks []startModel.Rank) int {
+	best := 0
+	for _, r := range ranks {
+		if r.Rank > 0 && (best == 0 || r.Rank < best) {
+			best = r.Rank
+		}
+	}
+	return best
 }
