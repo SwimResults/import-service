@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/konrad2002/dsvparser/model"
+	"github.com/konrad2002/dsvparser/model/elements"
 	"github.com/konrad2002/dsvparser/parser"
 	importModel "github.com/swimresults/import-service/model"
 	athleteModel "github.com/swimresults/swimresults-api/go/athleteapi"
@@ -68,43 +69,8 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 
 	println("read definition")
 
-	for _, dsvRanking := range def.Wertungen {
-		ranking := startModel.Ranking{
-			// WERTUNG: 25;V;27006;JG;0;2004;W;Jahrgänge 2004 und älter;
-			// WERTUNG: 25;V;27005;JG;2005;2006;W;Jahrgänge 2005/2006;
-			Meeting: meeting,
-			Event:   dsvRanking.Wettkampfnummer,
-			MinAge:  dsvRanking.MaximalJahrgang, // lowest year (2005) == oldest age, or 0 for open class
-			MaxAge:  dsvRanking.MindestJahrgang, // highest year (2006) == youngest age, or 0 for all younger
-			IsYear:  true,
-			Name:    dsvRanking.Wertungsname,
-			DsvId:   strconv.Itoa(dsvRanking.WertungsID),
-		}
-
-		if dsvRanking.Geschlecht == 'W' {
-			ranking.Gender = "FEMALE"
-		}
-		if dsvRanking.Geschlecht == 'M' {
-			ranking.Gender = "MALE"
-		}
-		if dsvRanking.Geschlecht == 'D' || dsvRanking.Geschlecht == 'X' {
-			ranking.Gender = "MIXED"
-		}
-
-		newRanking, created, err5 := rc.ImportRanking(ranking)
-		if err5 != nil {
-			return nil, err5
-		}
-
-		if created {
-			stats.Created.AgeGroups++
-			print("(+) ")
-		} else {
-			print("( ) ")
-		}
-		println(newRanking)
-
-		stats.Imported.AgeGroups++
+	if err := importDsvRankings(def.Wertungen, meeting, func(int) bool { return true }, &stats); err != nil {
+		return nil, err
 	}
 
 	eventOrdering := 1
@@ -195,6 +161,14 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 	}
 
+	// RANKINGS (WERTUNGEN), so the ranks of the results can refer to them without a definition import
+	importable := func(event int) bool {
+		return !unusedEvents[event] && IsEventImportable(event, exclude, include)
+	}
+	if err := importDsvRankings(erg.Wertungen, meeting, importable, &stats); err != nil {
+		return &stats, err
+	}
+
 	// TEAMS
 	teamsByDsvId := map[int]athleteModel.Team{}
 	teamsByName := map[string]athleteModel.Team{}
@@ -226,6 +200,11 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 
 	var starts []startModel.Start
 
+	// a swimmer has one PNERGEBNIS per WERTUNG of the event; the first row imports the start with its result, every
+	// further row only adds its rank
+	type resultKey struct{ event, athleteMeetingId int }
+	importedResults := map[resultKey]startModel.Start{}
+
 	for _, dsvResult := range erg.PNErgebnisse {
 
 		if dsvResult.GrundDerNichtwertung == "AB" {
@@ -237,6 +216,25 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 
 		if !IsEventImportable(dsvResult.Wettkampfnummer, exclude, include) {
+			continue
+		}
+
+		key := resultKey{dsvResult.Wettkampfnummer, dsvResult.VeranstaltungsIdSchwimmer}
+		if first, found := importedResults[key]; found {
+			rankStart := startModel.Start{
+				Meeting:          meeting,
+				Event:            dsvResult.Wettkampfnummer,
+				Athlete:          first.Athlete,
+				AthleteMeetingId: dsvResult.VeranstaltungsIdSchwimmer,
+				AthleteName:      dsvResult.Name,
+				AthleteYear:      dsvResult.Jahrgang,
+				AthleteTeamName:  dsvResult.Verein,
+				Ranks:            []startModel.Rank{dsvRank(dsvResult.WertungsID, dsvResult.Platz)},
+			}
+			if _, _, err := sc.ImportStart(rankStart); err != nil {
+				return &stats, err
+			}
+			fmt.Printf("[ o ] > rank %d in wertung %d for start of '%s' in event %d\n", dsvResult.Platz, dsvResult.WertungsID, dsvResult.Name, dsvResult.Wettkampfnummer)
 			continue
 		}
 
@@ -290,6 +288,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			AthleteTeam:      newAthlete.Team.Identifier,
 			AthleteTeamName:  dsvResult.Verein,
 			Rank:             dsvResult.Platz,
+			Ranks:            []startModel.Rank{dsvRank(dsvResult.WertungsID, dsvResult.Platz)},
 			Certified:        true,
 		}
 		newStart, c, err2 := sc.ImportStart(start)
@@ -303,6 +302,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		stats.Imported.Starts++
 
 		starts = append(starts, *newStart)
+		importedResults[key] = *newStart
 
 		if dsvResult.GrundDerNichtwertung != "" {
 			disqualification, created, err4 := dc.ImportDisqualification(start, dsvResult.Disqualifikationsbemerkung, dsvDisqualificationType(dsvResult.GrundDerNichtwertung), time.UnixMicro(0))
@@ -381,6 +381,18 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			continue
 		}
 
+		key := relayKey{dsvRelay.Wettkampfnummer, dsvRelay.VeranstaltungsIdStaffel}
+		if first, found := relayStarts[key]; found {
+			// further WERTUNG of an imported relay: only add its rank
+			rankStart := first
+			rankStart.Ranks = []startModel.Rank{dsvRank(dsvRelay.WertungsID, dsvRelay.Platz)}
+			rankStart.Rank = 0
+			if _, _, err := sc.ImportStart(rankStart); err != nil {
+				return &stats, err
+			}
+			continue
+		}
+
 		team, found := teamsByDsvId[dsvRelay.Vereinskennzahl]
 		if !found || dsvRelay.Vereinskennzahl == 0 {
 			team = teamsByName[dsvRelay.Verein]
@@ -394,6 +406,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			AthleteTeam:      team.Identifier,
 			AthleteTeamName:  dsvRelay.Verein,
 			Rank:             dsvRelay.Platz,
+			Ranks:            []startModel.Rank{dsvRank(dsvRelay.WertungsID, dsvRelay.Platz)},
 			Certified:        true,
 			IsRelay:          true,
 		}
@@ -407,7 +420,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 		stats.Imported.Starts++
 
-		relayStarts[relayKey{dsvRelay.Wettkampfnummer, dsvRelay.VeranstaltungsIdStaffel}] = *newStart
+		relayStarts[key] = *newStart
 
 		if dsvRelay.GrundDerNichtwertung != "" {
 			disqualification, created, err := dc.ImportDisqualification(*newStart, dsvRelay.Disqualifikationsbemerkung, dsvDisqualificationType(dsvRelay.GrundDerNichtwertung), time.UnixMicro(0))
@@ -452,6 +465,73 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 
 	return &stats, nil
 
+}
+
+// importDsvRankings imports the WERTUNGen of the events accepted by importable as rankings, with their position
+// within the event as ordering
+func importDsvRankings(wertungen []elements.Wertung, meeting string, importable func(event int) bool, stats *importModel.ImportFileStats) error {
+	ordering := map[int]int{}
+	for _, dsvRanking := range wertungen {
+		if !importable(dsvRanking.Wettkampfnummer) {
+			continue
+		}
+		ordering[dsvRanking.Wettkampfnummer]++
+
+		newRanking, created, err := rc.ImportRanking(dsvRankingModel(dsvRanking, meeting, ordering[dsvRanking.Wettkampfnummer]))
+		if err != nil {
+			return err
+		}
+
+		if created {
+			stats.Created.AgeGroups++
+			print("(+) ")
+		} else {
+			print("( ) ")
+		}
+		println(newRanking.Name)
+
+		stats.Imported.AgeGroups++
+	}
+	return nil
+}
+
+// dsvRankingModel maps a WERTUNG to a ranking
+//
+//	WERTUNG: 25;V;27006;JG;0;2004;W;Jahrgänge 2004 und älter;
+//	WERTUNG: 25;V;27005;JG;2005;2006;W;Jahrgänge 2005/2006;
+func dsvRankingModel(dsvRanking elements.Wertung, meeting string, ordering int) startModel.Ranking {
+	ranking := startModel.Ranking{
+		Meeting:  meeting,
+		Event:    dsvRanking.Wettkampfnummer,
+		MinAge:   dsvRanking.MaximalJahrgang, // highest year (2006) == youngest, or 0 for all younger
+		MaxAge:   dsvRanking.MindestJahrgang, // lowest year (2005) == oldest, or 0 for open class
+		IsYear:   true,
+		Name:     dsvRanking.Wertungsname,
+		DsvId:    strconv.Itoa(dsvRanking.WertungsID),
+		Ordering: ordering,
+		Gender:   "UNSET",
+	}
+
+	switch dsvRanking.Geschlecht {
+	case 'W':
+		ranking.Gender = "FEMALE"
+	case 'M':
+		ranking.Gender = "MALE"
+	case 'D', 'X':
+		ranking.Gender = "MIXED"
+	}
+	return ranking
+}
+
+// dsvRank is the place of a result row in its WERTUNG; rows without place (disqualified, …) get 0
+func dsvRank(wertungsId int, platz int) startModel.Rank {
+	if platz < 0 {
+		platz = 0
+	}
+	return startModel.Rank{
+		Rank:    platz,
+		Ranking: startModel.Ranking{DsvId: strconv.Itoa(wertungsId)},
+	}
 }
 
 // dsvDisqualificationType maps the DSV "Grund der Nichtwertung" to a disqualification type
