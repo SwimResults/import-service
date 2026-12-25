@@ -1,8 +1,11 @@
 package service
 
 import (
+	"errors"
 	"github.com/stretchr/testify/assert"
 	"testing"
+
+	"github.com/swimresults/import-service/model"
 	"time"
 )
 
@@ -53,6 +56,17 @@ func TestEasyWkReactionToDuration_Max(t *testing.T) {
 
 func TestAlgeTimeToDuration(t *testing.T) {
 	ti := 693060
-	d, _ := AlgeTimeToDuration(ti)
+	d := AlgeTimeToDuration(ti)
 	assert.Equal(t, "1m9.306s", d.String())
+}
+
+func TestAlgeTimesBelowOneSecond(t *testing.T) {
+	for in, want := range map[int]time.Duration{9: 0, 10: time.Millisecond, 4560: 456 * time.Millisecond, 36610000: time.Hour + time.Minute + time.Second} {
+		if got := AlgeTimeToDuration(in); got != want {
+			t.Errorf("%d: %v, want %v", in, got, want)
+		}
+	}
+	if _, err := AlgeLivetimingRequest("T", model.AlgeActionRequest{Action: "time", Event: 1, Heat: 1, Lane: 1, Meter: 50, Time: -5}); !errors.Is(err, ErrLiveTimingRefused) {
+		t.Errorf("negative time: %v", err)
+	}
 }

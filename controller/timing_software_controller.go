@@ -2,11 +2,13 @@ package controller
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/swimresults/import-service/importer"
 	"github.com/swimresults/import-service/model"
 	"github.com/swimresults/import-service/service"
 	"github.com/swimresults/service-core/security"
@@ -132,7 +134,7 @@ func algeLivetimingData(c *gin.Context) {
 
 	str, err := service.AlgeLivetimingRequestWithPassword(request)
 	if err != nil {
-		c.String(http.StatusInternalServerError, "ERROR: %s", err.Error())
+		c.String(liveTimingStatus(err), "ERROR: %s", err.Error())
 		return
 	}
 
@@ -157,12 +159,26 @@ func algeLivetimingDataWithAuth(c *gin.Context) {
 
 	str, err := service.AlgeLivetimingRequest(meeting, request)
 	if err != nil {
-		c.String(http.StatusInternalServerError, "ERROR: %s", err.Error())
-		println("ERROR: %s", err.Error())
+		c.String(liveTimingStatus(err), "ERROR: %s", err.Error())
+		println("ERROR: " + err.Error())
 		return
 	}
 
 	c.String(http.StatusOK, str)
+}
+
+// liveTimingStatus tells the manager app whether it's worth sending the request again: 422 no, 503 yes (a service isn't
+// reachable), 500 unknown
+func liveTimingStatus(err error) int {
+	var answered *importer.StatusError
+	switch {
+	case errors.Is(err, service.ErrLiveTimingRefused):
+		return http.StatusUnprocessableEntity
+	case errors.As(err, &answered):
+		return http.StatusInternalServerError
+	default:
+		return http.StatusServiceUnavailable
+	}
 }
 
 func ok(c *gin.Context) {
