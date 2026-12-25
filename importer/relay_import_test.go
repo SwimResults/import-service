@@ -109,9 +109,7 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if id, _ := e["_id"].(string); id == "" {
 			// from the content, not a counter: parallel imports would get different ids on every run
-			b, _ := json.Marshal(e)
-			sum := sha256.Sum256(b)
-			e["_id"] = hex.EncodeToString(sum[:12])
+			e["_id"] = contentId(e)
 		}
 		return e
 	}
@@ -149,6 +147,12 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(answer)
+}
+
+func contentId(e map[string]any) string {
+	b, _ := json.Marshal(e)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:12])
 }
 
 func (fb *fakeBackend) relayStarts() []map[string]any {

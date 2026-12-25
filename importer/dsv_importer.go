@@ -213,6 +213,14 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 
 	fmt.Printf(" +==============================+ \n")
 
+	// teamOf returns the imported club of a row
+	teamOf := func(dsvId int, name string) athleteModel.Team {
+		if team, found := teamsByName[name]; found {
+			return team
+		}
+		return teamsByDsvId[dsvId]
+	}
+
 	var starts []startModel.Start
 
 	// a swimmer has one PNERGEBNIS per WERTUNG of the event; the first row imports the start with its result, every
@@ -301,6 +309,12 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			ResultType: "result_list",
 		}
 
+		// the club of the file, the athlete may have changed to another one since then
+		teamId := teamOf(dsvResult.Vereinskennzahl, dsvResult.Verein).Identifier
+		if isZeroID(teamId) {
+			teamId = newAthlete.Team.Identifier
+		}
+
 		start := startModel.Start{
 			Meeting:          meeting,
 			Event:            dsvResult.Wettkampfnummer,
@@ -308,7 +322,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			AthleteMeetingId: dsvResult.VeranstaltungsIdSchwimmer,
 			AthleteName:      dsvResult.Name,
 			AthleteYear:      dsvResult.Jahrgang,
-			AthleteTeam:      newAthlete.Team.Identifier,
+			AthleteTeam:      teamId,
 			AthleteTeamName:  dsvResult.Verein,
 			Rank:             dsvResult.Platz,
 			Ranks:            []startModel.Rank{dsvRank(dsvResult.WertungsID, dsvResult.Platz)},
@@ -435,10 +449,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			continue
 		}
 
-		team, found := teamsByDsvId[dsvRelay.Vereinskennzahl]
-		if !found || dsvRelay.Vereinskennzahl == 0 {
-			team = teamsByName[dsvRelay.Verein]
-		}
+		team := teamOf(dsvRelay.Vereinskennzahl, dsvRelay.Verein)
 
 		start := startModel.Start{
 			Meeting:          meeting,
