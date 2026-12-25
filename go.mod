@@ -11,7 +11,7 @@ require (
 	github.com/ledongthuc/pdf v0.0.0-20220302134840-0c2507a12d80
 	github.com/openai/openai-go v1.8.2
 	github.com/stretchr/testify v1.11.1
-	github.com/swimresults/service-core v0.9.3
+	github.com/swimresults/service-core v0.10.0
 	github.com/zsais/go-gin-prometheus v1.0.0
 	go.mongodb.org/mongo-driver v1.17.4
 )

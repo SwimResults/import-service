@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,15 +19,23 @@ import (
 
 func importFileController() {
 	security.Route(router, http.MethodPost, "/file", security.PermissionManager, importFile)
-	router.GET("/stream/:sessionId", streamProgress)
+	security.Route(router, http.MethodGet, "/stream/:sessionId", security.PermissionManager, streamProgress)
 	security.Route(router, http.MethodPost, "/pdf_to_text", security.PermissionManager, readPdfToText)
 	security.Route(router, http.MethodPost, "/certificates", security.PermissionManager, importCertificates)
 }
 
 func importFile(c *gin.Context) {
 	request, cleanup, err := parseImportFileRequest(c)
+	if errors.Is(err, errAccessDenied) {
+		return // already answered
+	}
 	if err != nil {
 		c.IndentedJSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
+		return
+	}
+
+	if !requireMeetingAccess(c, request.Meeting) {
+		cleanup()
 		return
 	}
 
@@ -73,6 +82,10 @@ func parseImportFileRequest(c *gin.Context) (model.ImportFileRequest, func(), er
 			return req, cleanup, fmt.Errorf("invalid meeting id")
 		}
 
+		if !requireMeetingAccess(c, meetingID) { // before anything is stored
+			return req, cleanup, errAccessDenied
+		}
+
 		uploadDir := filepath.Join("assets", "files", meetingID, "import")
 		if err = os.MkdirAll(uploadDir, 0o755); err != nil {
 			return req, cleanup, err
@@ -110,6 +123,11 @@ func parseImportFileRequest(c *gin.Context) (model.ImportFileRequest, func(), er
 	if err := c.BindJSON(&req); err != nil {
 		return req, cleanup, err
 	}
+	if req.FileExtension != "PDF_TXT" { // its text is part of the request
+		if err := importer.CheckRemoteSource(req.Url); err != nil {
+			return req, cleanup, err
+		}
+	}
 	return req, cleanup, nil
 }
 
@@ -117,6 +135,11 @@ func readPdfToText(c *gin.Context) {
 	var request model.ImportFileRequest
 	if err := c.BindJSON(&request); err != nil {
 		c.IndentedJSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
+		return
+	}
+
+	if err := importer.CheckRemoteSource(request.Url); err != nil {
+		c.IndentedJSON(http.StatusBadRequest, gin.H{"message": err.Error()})
 		return
 	}
 
@@ -137,6 +160,14 @@ func importCertificates(c *gin.Context) {
 		return
 	}
 
+	if !requireMeetingAccess(c, request.Meeting) {
+		return
+	}
+	if !filepath.IsLocal(strings.TrimLeft(request.Directory, "/")) {
+		c.IndentedJSON(http.StatusBadRequest, gin.H{"message": "invalid directory"})
+		return
+	}
+
 	err := service.ImportCertificates(request)
 	if err != nil {
 		c.IndentedJSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
@@ -152,6 +183,7 @@ func streamProgress(c *gin.Context) {
 
 	// Create a new session
 	session := service.CreateSession(sessionID)
+	defer session.Close()
 
 	// Set headers for SSE
 	c.Header("Content-Type", "text/event-stream")
@@ -162,23 +194,12 @@ func streamProgress(c *gin.Context) {
 	// Send initial connection success message
 	service.SendLog(sessionID, "Connected to import stream", "info")
 
-	// Stream events to client
+	// Stream events to client until the import or the client ends
 	c.Stream(func(w io.Writer) bool {
-		select {
-		case <-session.Done:
-			// Session closed, stop streaming
-			return false
-		case msg, ok := <-session.Channel:
-			if !ok {
-				// Channel closed
-				return false
-			}
-			// Send SSE formatted message
+		msg, ok := session.Next(c.Request.Context().Done())
+		if ok {
 			c.SSEvent("message", msg)
-			return true
 		}
+		return ok
 	})
-
-	// Cleanup when client disconnects
-	service.CloseSession(sessionID)
 }

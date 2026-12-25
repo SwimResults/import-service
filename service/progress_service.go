@@ -22,11 +22,13 @@ type LogEvent struct {
 	Timestamp string `json:"timestamp"` // ISO 8601 timestamp
 }
 
-// StreamSession represents an active SSE connection
+// StreamSession represents an active SSE connection. Channel is never closed, because imports may still be sending
+// when the client disconnects; the end of the session is only signalled by Done.
 type StreamSession struct {
 	ID      string
 	Channel chan string
-	Done    chan bool
+	Done    chan struct{}
+	once    sync.Once
 }
 
 var (
@@ -34,15 +36,22 @@ var (
 	sessionsMutex sync.RWMutex
 )
 
-// CreateSession creates a new SSE session
+func (s *StreamSession) end() {
+	s.once.Do(func() { close(s.Done) })
+}
+
+// CreateSession creates a new SSE session. An older session with the same id ends.
 func CreateSession(sessionID string) *StreamSession {
 	sessionsMutex.Lock()
 	defer sessionsMutex.Unlock()
 
+	if old, exists := sessions[sessionID]; exists {
+		old.end()
+	}
 	session := &StreamSession{
 		ID:      sessionID,
 		Channel: make(chan string, 100), // buffered channel to prevent blocking
-		Done:    make(chan bool),
+		Done:    make(chan struct{}),
 	}
 
 	sessions[sessionID] = session
@@ -58,15 +67,38 @@ func GetSession(sessionID string) (*StreamSession, bool) {
 	return session, exists
 }
 
-// CloseSession closes and removes a session
+// CloseSession ends the session with this id and removes it
 func CloseSession(sessionID string) {
+	if session, exists := GetSession(sessionID); exists {
+		session.Close()
+	}
+}
+
+// Close ends this session and removes it. A newer session with the same id stays.
+func (s *StreamSession) Close() {
 	sessionsMutex.Lock()
 	defer sessionsMutex.Unlock()
 
-	if session, exists := sessions[sessionID]; exists {
-		close(session.Done)
-		close(session.Channel)
-		delete(sessions, sessionID)
+	s.end()
+	if sessions[s.ID] == s {
+		delete(sessions, s.ID)
+	}
+}
+
+// Next waits for the next message. After the end of the session it still returns the messages that are left, then false.
+func (s *StreamSession) Next(cancelled <-chan struct{}) (string, bool) {
+	select {
+	case msg := <-s.Channel:
+		return msg, true
+	case <-cancelled:
+		return "", false
+	case <-s.Done:
+		select {
+		case msg := <-s.Channel:
+			return msg, true
+		default:
+			return "", false
+		}
 	}
 }
 
@@ -134,12 +166,7 @@ func SendLog(sessionID string, message string, level string) {
 func SendComplete(sessionID string) {
 	SendProgress(sessionID, 100, "Import completed")
 	SendLog(sessionID, "Import process finished successfully", "success")
-
-	// Give a moment for messages to be sent before closing
-	go func() {
-		// Short delay to ensure last messages are sent
-		CloseSession(sessionID)
-	}()
+	CloseSession(sessionID) // messages that are left are still delivered, see Next
 }
 
 // SendError sends an error event

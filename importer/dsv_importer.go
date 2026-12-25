@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/konrad2002/dsvparser/model"
@@ -19,35 +18,36 @@ import (
 	startModel "github.com/swimresults/swimresults-api/go/startapi"
 )
 
+// getFileReader reads an import file completely, from the web or, if it was uploaded, from disk.
 func getFileReader(file string) (io.Reader, error) {
-	var r io.Reader
-
-	if strings.Contains(file, "http") {
-		// get file content from url
-		req, err := http.NewRequest("GET", file, nil)
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT x.y; rv:10.0) Gecko/20100101 Firefox/10.0")
-		client := &http.Client{}
-		resp, err := client.Do(req)
-		if err != nil {
-			return nil, err
-		}
-
-		r = resp.Body
-	} else {
-		// get file content from local file
+	if !isRemoteSource(file) {
 		dat, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
 		}
-
-		r = bytes.NewBuffer(dat)
+		return bytes.NewReader(dat), nil
 	}
 
-	return r, nil
+	req, err := http.NewRequest("GET", file, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT x.y; rv:10.0) Gecko/20100101 Firefox/10.0")
+
+	resp, err := sourceClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("could not download %s: %s", file, resp.Status)
+	}
+
+	dat, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(dat), nil
 }
 
 func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
