@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	importModel "github.com/swimresults/import-service/model"
@@ -58,6 +59,13 @@ func TestGolden(t *testing.T) {
 	settings := importModel.ImportSetting{TimeZone: "Europe/Berlin"}
 
 	examples := lenexExamples(t)
+
+	// some times are sent in the zone of the machine
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	require.NoError(t, err)
+	oldLocal := time.Local
+	time.Local = berlin
+	t.Cleanup(func() { time.Local = oldLocal })
 
 	imports := map[string]func() (*importModel.ImportFileStats, error){
 		"dsv definition 2022": func() (*importModel.ImportFileStats, error) {
