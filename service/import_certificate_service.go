@@ -4,11 +4,19 @@ import (
 	"fmt"
 	"github.com/swimresults/import-service/dto"
 	"github.com/swimresults/import-service/importer"
+	"strings"
 )
 
 func ImportCertificates(r dto.ImportCertificatesRequestDto) error {
 	printCertImportInfo(r)
-	go RunCertificatesImport(r)
+	key := strings.TrimSpace(r.Meeting)
+	if !runningCertificateImports.start(key) {
+		return ErrImportRunning
+	}
+	go func() {
+		defer runningCertificateImports.finish(key)
+		recoverImport("", func() { RunCertificatesImport(r) })
+	}()
 	return nil
 }
 
@@ -18,10 +26,12 @@ func RunCertificatesImport(r dto.ImportCertificatesRequestDto) {
 		println(err.Error())
 		return
 	}
-	_, err = importer.ImportCertificates(r.Directory, r.Meeting, settings.CertificateSettings)
+	stats, err := importer.ImportCertificates(r.Directory, r.Meeting, settings.CertificateSettings)
 	if err != nil {
 		println(err.Error())
+		return
 	}
+	fmt.Printf("certificate import finished: %d imported, %d failed\n", stats.Amount, stats.Failed)
 }
 
 func printCertImportInfo(r dto.ImportCertificatesRequestDto) {

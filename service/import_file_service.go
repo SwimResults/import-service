@@ -1,51 +1,120 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"github.com/swimresults/import-service/importer"
 	"github.com/swimresults/import-service/model"
 	"runtime/debug"
+	"strings"
+	"sync"
 )
 
 func ImportFile(r model.ImportFileRequest, cleanup func()) error {
 	printImportInfo(r)
+
+	var run func(model.ImportFileRequest, func())
 	switch r.FileExtension {
 	case "DSV":
 		switch r.FileType {
 		case "DEFINITION":
-			go recoverImport(r.SessionID, func() { DsvDefinitionImport(r, cleanup) })
+			run = DsvDefinitionImport
 		case "RESULT_LIST":
-			go recoverImport(r.SessionID, func() { DsvResultListImport(r, cleanup) })
+			run = DsvResultListImport
 		default:
 			return fmt.Errorf("unknown file_type for DSV (%s)", r.FileType)
 		}
-		return nil
 	case "LEF":
-		go recoverImport(r.SessionID, func() { LenexImport(r, cleanup) })
-		return nil
+		run = LenexImport
 	case "PDF":
 		switch r.FileType {
 		case "START_LIST":
-			go recoverImport(r.SessionID, func() { PdfStartListImport(r, cleanup) })
+			run = PdfStartListImport
 		case "RESULT_LIST":
-			go recoverImport(r.SessionID, func() { PdfResultListImport(r, cleanup) })
+			run = PdfResultListImport
 		default:
 			return fmt.Errorf("unknown file_type for PDF (%s)", r.FileType)
 		}
-		return nil
 	case "PDF_TXT":
 		switch r.FileType {
 		case "START_LIST":
-			go recoverImport(r.SessionID, func() { PdfTxtStartListImport(r, cleanup) })
+			run = PdfTxtStartListImport
 		case "RESULT_LIST":
-			go recoverImport(r.SessionID, func() { PdfTxtResultListImport(r, cleanup) })
+			run = PdfTxtResultListImport
 		default:
 			return fmt.Errorf("unknown file_type for PDF_TXT (%s)", r.FileType)
 		}
-		return nil
 	default:
 		return fmt.Errorf("unknown file extension (%s)", r.FileExtension)
 	}
+
+	key := strings.TrimSpace(r.Meeting)
+	if !runningImports.start(key) {
+		if r.SessionID != "" {
+			SendError(r.SessionID, ErrImportRunning) // stays open, the running import may use the same stream
+		}
+		return ErrImportRunning
+	}
+	go func() {
+		defer runningImports.finish(key)
+		recoverImport(r.SessionID, func() { run(r, cleanup) })
+	}()
+	return nil
+}
+
+// ErrImportRunning is returned if the meeting already has a running import: two at once would mix their data
+var ErrImportRunning = errors.New("another import is already running for this meeting")
+
+// importLocks holds the meetings with a running import. Live timing doesn't use it and is never blocked.
+type importLocks struct {
+	mu      sync.Mutex
+	running map[string]bool
+}
+
+var (
+	runningImports            = &importLocks{running: map[string]bool{}}
+	runningCertificateImports = &importLocks{running: map[string]bool{}}
+)
+
+func (l *importLocks) start(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.running[key] {
+		return false
+	}
+	l.running[key] = true
+	return true
+}
+
+func (l *importLocks) finish(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.running, key)
+}
+
+// shownProblems is how many failed rows the progress stream lists, the rest is only counted
+const shownProblems = 10
+
+// finishImport tells the client how the import went and closes its stream. Progress 100 is sent in any case that reached
+// the end of the file, the manager app waits for it.
+func finishImport(sessionID string, name string, stats *model.ImportFileStats) {
+	stats.PrintReport()
+	if sessionID == "" {
+		return
+	}
+	if stats.Failed == 0 {
+		SendProgress(sessionID, 100, "Import completed")
+		SendLog(sessionID, name+" finished successfully", "success")
+		SendComplete(sessionID)
+		return
+	}
+	for _, problem := range stats.Problems[:min(len(stats.Problems), shownProblems)] {
+		SendLog(sessionID, "Not imported: "+problem, "warning")
+	}
+	summary := fmt.Sprintf("%s finished, but %d entries could not be imported", name, stats.Failed)
+	SendLog(sessionID, summary, "error")
+	SendProgress(sessionID, 100, summary)
+	CloseSession(sessionID)
 }
 
 func DsvDefinitionImport(r model.ImportFileRequest, cleanup func()) {
@@ -63,17 +132,12 @@ func DsvDefinitionImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "DSV definition import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "DSV definition import", stats)
 }
 
 func DsvResultListImport(r model.ImportFileRequest, cleanup func()) {
@@ -91,17 +155,12 @@ func DsvResultListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "DSV result list import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "DSV result list import", stats)
 }
 
 func LenexImport(r model.ImportFileRequest, cleanup func()) {
@@ -119,6 +178,7 @@ func LenexImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
@@ -139,17 +199,12 @@ func LenexImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "Lenex import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "Lenex import", stats)
 }
 
 func PdfStartListImport(r model.ImportFileRequest, cleanup func()) {
@@ -164,6 +219,7 @@ func PdfStartListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
@@ -177,17 +233,12 @@ func PdfStartListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "PDF start list import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "PDF start list import", stats)
 }
 
 func PdfResultListImport(r model.ImportFileRequest, cleanup func()) {
@@ -202,6 +253,7 @@ func PdfResultListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
@@ -215,17 +267,12 @@ func PdfResultListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "PDF result list import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "PDF result list import", stats)
 }
 
 func PdfTxtStartListImport(r model.ImportFileRequest, cleanup func()) {
@@ -240,6 +287,7 @@ func PdfTxtStartListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
@@ -253,17 +301,12 @@ func PdfTxtStartListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "PDF text start list import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "PDF text start list import", stats)
 }
 
 func PdfTxtResultListImport(r model.ImportFileRequest, cleanup func()) {
@@ -278,6 +321,7 @@ func PdfTxtResultListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
@@ -291,17 +335,12 @@ func PdfTxtResultListImport(r model.ImportFileRequest, cleanup func()) {
 		println(err.Error())
 		if r.SessionID != "" {
 			SendError(r.SessionID, err)
+			CloseSession(r.SessionID)
 		}
 		return
 	}
 
-	stats.PrintReport()
-
-	if r.SessionID != "" {
-		SendProgress(r.SessionID, 100, "Import completed")
-		SendLog(r.SessionID, "PDF text result list import finished successfully", "success")
-		SendComplete(r.SessionID)
-	}
+	finishImport(r.SessionID, "PDF text result list import", stats)
 }
 
 func printImportInfo(r model.ImportFileRequest) {
@@ -329,6 +368,7 @@ func recoverImport(sessionID string, run func()) {
 			fmt.Printf("%s\n%s\n", err, debug.Stack())
 			if sessionID != "" {
 				SendError(sessionID, err)
+				CloseSession(sessionID)
 			}
 		}
 	}()

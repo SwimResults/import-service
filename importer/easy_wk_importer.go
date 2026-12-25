@@ -41,6 +41,15 @@ func SetHeatStartTime(meeting string, event int, heat int) error {
 	//return SetHeatTime(event, heat, misc.TimeNow(), time.Time{})
 }
 
+// LastStartedHeat returns the heat of the meeting that was started last
+func LastStartedHeat(meeting string) (event int, heat int, startedAt time.Time, err error) {
+	current, err := hc.GetCurrentHeat(meeting)
+	if err != nil || current == nil {
+		return 0, 0, time.Time{}, err
+	}
+	return current.Event, current.Number, current.StartAt, nil
+}
+
 func SetHeatFinishTime(meeting string, event int, heat int) error {
 	return SetHeatTime(meeting, event, heat, time.Time{}, misc.TimeNow())
 }

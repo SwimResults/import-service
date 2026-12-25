@@ -42,7 +42,7 @@ func importFile(c *gin.Context) {
 	err = service.ImportFile(request, cleanup)
 	if err != nil {
 		cleanup()
-		c.IndentedJSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
+		c.IndentedJSON(importErrorStatus(err), gin.H{"message": err.Error()})
 		return
 	}
 
@@ -170,11 +170,18 @@ func importCertificates(c *gin.Context) {
 
 	err := service.ImportCertificates(request)
 	if err != nil {
-		c.IndentedJSON(http.StatusInternalServerError, gin.H{"message": err.Error()})
+		c.IndentedJSON(importErrorStatus(err), gin.H{"message": err.Error()})
 		return
 	}
 
 	c.Status(http.StatusOK)
+}
+
+func importErrorStatus(err error) int {
+	if errors.Is(err, service.ErrImportRunning) {
+		return http.StatusConflict
+	}
+	return http.StatusInternalServerError
 }
 
 // streamProgress establishes an SSE connection for real-time progress updates
