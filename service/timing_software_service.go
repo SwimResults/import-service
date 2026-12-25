@@ -20,7 +20,12 @@ type meetingRaceState struct {
 var (
 	meetingRaceStatesMu sync.RWMutex
 	meetingRaceStates   = make(map[string]meetingRaceState)
+
+	lastStartedHeat = importer.LastStartedHeat // replaced in tests
 )
+
+// maxRestoredHeatAge: times are never added to a heat that started longer ago than this, e.g. on the day before
+const maxRestoredHeatAge = time.Hour
 
 func setCurrentHeatEvent(meeting string, event int, heat int) {
 	meetingRaceStatesMu.Lock()
@@ -32,16 +37,33 @@ func setCurrentHeatEvent(meeting string, event int, heat int) {
 	}
 }
 
+// getCurrentHeatEvent returns the event and heat the timing system started last, 0 and 0 if there is none. After a restart
+// of this service it isn't known here, so the heat that was started last is read from start-service.
 func getCurrentHeatEvent(meeting string) (int, int) {
 	meetingRaceStatesMu.RLock()
-	defer meetingRaceStatesMu.RUnlock()
-
 	state, ok := meetingRaceStates[meeting]
-	if !ok {
+	meetingRaceStatesMu.RUnlock()
+	if ok {
+		return state.event, state.heat
+	}
+
+	event, heat, startedAt, err := lastStartedHeat(meeting)
+	if err != nil {
+		fmt.Printf("[live timing] current heat of %s unknown: %v\n", meeting, err)
+		return 0, 0
+	}
+	if event == 0 || heat == 0 || time.Since(startedAt).Abs() > maxRestoredHeatAge {
 		return 0, 0
 	}
 
-	return state.event, state.heat
+	meetingRaceStatesMu.Lock()
+	defer meetingRaceStatesMu.Unlock()
+	if state, ok := meetingRaceStates[meeting]; ok { // the next heat started in the meantime
+		return state.event, state.heat
+	}
+	meetingRaceStates[meeting] = meetingRaceState{event: event, heat: heat}
+	fmt.Printf("[live timing] continue with event %d, heat %d of %s\n", event, heat, meeting)
+	return event, heat
 }
 
 func EasyWkLivetimingRequestV2(requests []model.EasyWkAction) (string, error) {
@@ -176,6 +198,10 @@ func easyWkLivetimingRequest(request model.EasyWkActionRequest, source string) (
 		return "OK", err
 	case "raceresult":
 		currentEvent, currentHeat := getCurrentHeatEvent(meeting)
+		if currentEvent == 0 || currentHeat == 0 {
+			fmt.Println("[live timing] no event or heat set, there is no heat to finish")
+			return "OK", nil
+		}
 		// set heat to finished
 		err = importer.SetHeatFinishTime(meeting, currentEvent, currentHeat)
 		return "OK", err
@@ -270,6 +296,10 @@ func AlgeLivetimingRequest(meeting string, request model.AlgeActionRequest) (str
 		return "OK", err
 	case "STOP":
 		currentEvent, currentHeat := getCurrentHeatEvent(meeting)
+		if currentEvent == 0 || currentHeat == 0 {
+			fmt.Println("[live timing] no event or heat set, there is no heat to finish")
+			return "OK", nil
+		}
 		// set heat to finished
 		err = importer.SetHeatFinishTime(meeting, currentEvent, currentHeat)
 		return "OK", err

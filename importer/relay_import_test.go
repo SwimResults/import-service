@@ -1,6 +1,8 @@
 package importer
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,12 +25,20 @@ import (
 // entity plus an _id (201), and recorded for assertions.
 type fakeBackend struct {
 	mu       sync.Mutex
-	nextId   int
 	events   map[string]map[string]any // event number -> event
 	starts   []map[string]any
 	results  []map[string]any // {"start": …, "result": …}
 	disqs    []map[string]any // {"start": …, "disqualification": …}
 	rankings []map[string]any
+
+	calls []recordedCall // every import request as it was sent
+	// fail answers a request with this status instead: 0 = normal answer, -1 = close the connection
+	fail func(path string, body map[string]any) int
+}
+
+type recordedCall struct {
+	path string
+	body map[string]any
 }
 
 func newFakeBackend(t *testing.T) *fakeBackend {
@@ -79,14 +89,29 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(b, &body)
 
+	var sent map[string]any
+	_ = json.Unmarshal(b, &sent)
+	fb.calls = append(fb.calls, recordedCall{r.URL.Path, sent})
+	if fb.fail != nil {
+		if status := fb.fail(r.URL.Path, sent); status == -1 {
+			panic(http.ErrAbortHandler)
+		} else if status != 0 {
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, `{"message":"failed on purpose"}`)
+			return
+		}
+	}
+
 	withId := func(m any) map[string]any {
 		e, _ := m.(map[string]any)
 		if e == nil {
 			e = map[string]any{}
 		}
 		if id, _ := e["_id"].(string); id == "" {
-			fb.nextId++
-			e["_id"] = fmt.Sprintf("%024x", fb.nextId)
+			// from the content, not a counter: parallel imports would get different ids on every run
+			b, _ := json.Marshal(e)
+			sum := sha256.Sum256(b)
+			e["_id"] = hex.EncodeToString(sum[:12])
 		}
 		return e
 	}
@@ -112,6 +137,8 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	case "/result/import":
 		answer, _ = body["result"].(map[string]any)
 		fb.results = append(fb.results, body)
+	case "/certificate/import":
+		answer = body
 	case "/disqualification/import":
 		answer = withId(body["disqualification"])
 		fb.disqs = append(fb.disqs, body)

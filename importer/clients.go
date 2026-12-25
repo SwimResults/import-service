@@ -228,6 +228,24 @@ func (h *heatClient) SetHeatStart(meeting string, event int, number int) (*start
 	return res.JSON200, nil
 }
 
+// GetCurrentHeat returns the heat that was started last, nil if there is none (404). The timing system waits for the answer,
+// so it gives up early.
+func (h *heatClient) GetCurrentHeat(meeting string) (*startapi.Heat, error) {
+	c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := h.c.GetCurrentHeatWithResponse(c, meeting)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case res.StatusCode() == http.StatusNotFound:
+		return nil, nil
+	case res.JSON200 == nil:
+		return nil, fmt.Errorf("get current heat request returned: %d", res.StatusCode())
+	}
+	return res.JSON200, nil
+}
+
 // ImportDisqualification: the service answers 200 for both new and updated disqualifications;
 // like before, success is reported as created.
 func (d *disqualificationClient) ImportDisqualification(start startapi.Start, reason string, disqType string, timeOfAnnouncement time.Time) (*startapi.Disqualification, bool, error) {

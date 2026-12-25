@@ -20,10 +20,10 @@ import (
 // ReadPdf opens pdf under given path and reads plain text to a buffer and returns content as string
 func ReadPdf(path string) (string, error) {
 	f, r, err := pdf.Open(path)
-	defer f.Close()
 	if err != nil {
 		return "", err
 	}
+	defer f.Close()
 
 	var buf bytes.Buffer
 	b, err := r.GetPlainText()
@@ -161,7 +161,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 		if runImport() {
 			_, c, err := ec.ImportEvent(event, style, 1)
 			if err != nil {
-				importError(fmt.Sprintf("import event request failed for event %d!", event.Number), err)
+				importFailed(&stats, fmt.Sprintf("import event request failed for event %d!", event.Number), err)
 				continue
 			}
 			if c {
@@ -217,7 +217,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 			if runImport() {
 				_, c, err := hc.ImportHeat(heat)
 				if err != nil {
-					importError(fmt.Sprintf("import heat request failed for heat %d/%d!", event.Number, heat.Number), err)
+					importFailed(&stats, fmt.Sprintf("import heat request failed for heat %d/%d!", event.Number, heat.Number), err)
 					continue
 				}
 				if c {
@@ -304,7 +304,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				if runImport() {
 					newTeam, c, err := tc.ImportTeam(team, meeting)
 					if err != nil {
-						importError(fmt.Sprintf("import team request failed for start %d/%d/%d and team '%s'!", event.Number, heat.Number, laneNumber, team.Name), err)
+						importFailed(&stats, fmt.Sprintf("import team request failed for start %d/%d/%d and team '%s'!", event.Number, heat.Number, laneNumber, team.Name), err)
 						continue
 					}
 					if c {
@@ -331,7 +331,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 					if runImport() {
 						newAthlete, c, err := ac.ImportAthlete(athlete, meeting)
 						if err != nil {
-							importError(fmt.Sprintf("import athlete request failed for start %d/%d/%d and athlete '%s'!", event.Number, heat.Number, laneNumber, athlete.Name), err)
+							importFailed(&stats, fmt.Sprintf("import athlete request failed for start %d/%d/%d and athlete '%s'!", event.Number, heat.Number, laneNumber, athlete.Name), err)
 							continue
 						}
 						if c {
@@ -367,7 +367,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				if runImport() {
 					newStart, c, err := sc.ImportStart(start)
 					if err != nil {
-						importError(fmt.Sprintf("import start request failed for start %d/%d/%d!", event.Number, heat.Number, start.Lane), err)
+						importFailed(&stats, fmt.Sprintf("import start request failed for start %d/%d/%d!", event.Number, heat.Number, start.Lane), err)
 						continue
 					}
 					if c {
@@ -402,7 +402,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				if runImport() {
 					_, c, err := sc.ImportResult(start, result)
 					if err != nil {
-						importError(fmt.Sprintf("import result request failed for start %d/%d/%d!", event.Number, heat.Number, start.Lane), err)
+						importFailed(&stats, fmt.Sprintf("import result request failed for start %d/%d/%d!", event.Number, heat.Number, start.Lane), err)
 						continue
 					}
 					if c {
@@ -523,7 +523,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 		if runImport() {
 			_, c, err := ec.ImportEvent(event, style, 1)
 			if err != nil {
-				importError(fmt.Sprintf("import event request failed for event %d!", event.Number), err)
+				importFailed(&stats, fmt.Sprintf("import event request failed for event %d!", event.Number), err)
 				continue
 			}
 			if c {
@@ -662,7 +662,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 		println("WK: " + strconv.Itoa(ev))
 		event, err := ec.GetEventByMeetingAndNumber(meeting, ev)
 		if err != nil {
-			importError(fmt.Sprintf("failed to fetch event %d for result import", ev), err)
+			importFailed(&stats, fmt.Sprintf("failed to fetch event %d for result import", ev), err)
 			continue
 		}
 		for _, result := range eventResults {
@@ -759,7 +759,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			if runImport() {
 				newStart, c, err := sc.ImportStart(start)
 				if err != nil {
-					importError(fmt.Sprintf("import start request failed for start e: %d %d. %s (%d)!", start.Event, start.Rank, start.AthleteName, start.AthleteYear), err)
+					importFailed(&stats, fmt.Sprintf("import start request failed for start e: %d %d. %s (%d)!", start.Event, start.Rank, start.AthleteName, start.AthleteYear), err)
 					continue
 				}
 				if c {
@@ -786,7 +786,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			if runImport() {
 				_, c, err := sc.ImportResult(start, result)
 				if err != nil {
-					importError(fmt.Sprintf("import result request failed for start %d/%d/%d!", start.Event, start.HeatNumber, start.Lane), err)
+					importFailed(&stats, fmt.Sprintf("import result request failed for start %d/%d/%d!", start.Event, start.HeatNumber, start.Lane), err)
 					continue
 				}
 				if c {
@@ -853,7 +853,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			if runImport() {
 				newStart, c, err := sc.ImportStart(start)
 				if err != nil {
-					importError(fmt.Sprintf("import start request failed for start e: %d %s (%d)!", start.Event, start.AthleteName, start.AthleteYear), err)
+					importFailed(&stats, fmt.Sprintf("import start request failed for start e: %d %s (%d)!", start.Event, start.AthleteName, start.AthleteYear), err)
 					continue
 				}
 				if c {
@@ -872,7 +872,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			if runImport() {
 				_, c, err := dc.ImportDisqualification(start, reason, "disqualified", clockTime)
 				if err != nil {
-					importError(fmt.Sprintf("import disqualification request failed for %s (%d) - %s (%s)!", start.AthleteName, start.AthleteYear, reason, clockTime), err)
+					importFailed(&stats, fmt.Sprintf("import disqualification request failed for %s (%d) - %s (%s)!", start.AthleteName, start.AthleteYear, reason, clockTime), err)
 					continue
 				}
 				if c {

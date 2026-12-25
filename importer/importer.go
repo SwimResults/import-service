@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	importModel "github.com/swimresults/import-service/model"
 )
 
 //var startServiceUrl = "https://api.swimresults.de/start/v1/"
@@ -87,6 +89,13 @@ func importError(text string, err error) {
 	fmt.Println(err)
 	fmt.Println("\033[0m")
 }
+
+// importFailed prints a row that could not be imported and notes it in the statistics
+func importFailed(stats *importModel.ImportFileStats, text string, err error) {
+	importError(text, err)
+	stats.Fail(text, err)
+}
+
 func importWarning(text string) {
 	fmt.Println("\033[35m" + text)
 	fmt.Println("\033[0m")
