@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"github.com/swimresults/import-service/importer"
 	"github.com/swimresults/import-service/model"
+	"github.com/swimresults/service-core/misc"
+	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
@@ -249,84 +251,71 @@ func AlgeLivetimingRequestWithPassword(request model.AlgeActionRequest) (string,
 	meeting := importer.GetCurrentEasyWkMeetingId()
 
 	if meeting == "" {
-		return "ERROR", errors.New("no meeting for live services declared")
+		return "ERROR", fmt.Errorf("%w: no meeting for live services declared", ErrLiveTimingRefused)
 	}
 
 	return AlgeLivetimingRequest(meeting, request)
 }
 
+// ErrLiveTimingRefused is returned if a request can't be imported, however often it is sent again
+var ErrLiveTimingRefused = errors.New("not possible")
+
+// maxDirectAge: up to this age an action counts as just happened
+const maxDirectAge = 2 * time.Second
+
+// AlgeLivetimingRequest handles the actions of the timing system that the manager app sends. "time" and "STOP" belong to
+// the given event and heat. Older app versions don't send them, then it's the heat that was started last.
 func AlgeLivetimingRequest(meeting string, request model.AlgeActionRequest) (string, error) {
 	recordLiveData(meeting, LiveSourceAlge)
 
-	var err error
+	event, heat := request.Event, request.Heat
+	if (event == 0 || heat == 0) && (request.Action == "time" || request.Action == "STOP") {
+		event, heat = getCurrentHeatEvent(meeting)
+	}
+	age := max(time.Duration(request.Age)*time.Millisecond, 0)
 
 	switch request.Action {
 	case "PING":
-		return "OK", err
+		return "OK", nil
 	case "START":
 		// store current event and heat for later timings import
-		setCurrentHeatEvent(meeting, request.Event, request.Heat)
-		currentEvent, currentHeat := getCurrentHeatEvent(meeting)
-
-		// start heat by setting start time
-		err = importer.SetHeatStartTime(meeting, currentEvent, currentHeat)
-
-		return "OK", err
+		setCurrentHeatEvent(meeting, event, heat)
+		if age > maxDirectAge {
+			return "OK", liveTimingError(importer.SetHeatStartTimeAt(meeting, event, heat, misc.TimeNow().Add(-age)))
+		}
+		return "OK", liveTimingError(importer.SetHeatStartTime(meeting, event, heat))
 	case "time":
-		// import result time
-		currentEvent, currentHeat := getCurrentHeatEvent(meeting)
-		if currentEvent == 0 || currentHeat == 0 {
-			return "OK", fmt.Errorf("[EasyWk Time Import] no event or heat set, skipping import")
+		if event == 0 || heat == 0 {
+			return "OK", fmt.Errorf("%w: no event or heat set, skipping import", ErrLiveTimingRefused)
 		}
-
 		if request.Meter == 0 {
-			return "OK", fmt.Errorf("[EasyWk Time Import] meter not set for E: %d, H: %d, L: %d", currentEvent, currentHeat, request.Lane)
+			return "OK", fmt.Errorf("%w: meter not set for E: %d, H: %d, L: %d", ErrLiveTimingRefused, event, heat, request.Lane)
 		}
-		var t time.Duration
-		var err2 error
-
-		t, err2 = AlgeTimeToDuration(request.Time)
-
-		if err2 != nil {
-			return "OK", fmt.Errorf("[EasyWk Time Import] time to duration conversion failed for: %d", request.Time)
+		if request.Time <= 0 {
+			return "OK", fmt.Errorf("%w: invalid time %d", ErrLiveTimingRefused, request.Time)
 		}
-
-		err = importer.ImportResult(meeting, currentEvent, currentHeat, request.Lane, t, request.Meter, false, request.Finished == "yes")
-
-		return "OK", err
+		return "OK", liveTimingError(importer.ImportResult(meeting, event, heat, request.Lane, AlgeTimeToDuration(request.Time), request.Meter, false, request.Finished == "yes"))
 	case "STOP":
-		currentEvent, currentHeat := getCurrentHeatEvent(meeting)
-		if currentEvent == 0 || currentHeat == 0 {
+		if event == 0 || heat == 0 {
 			fmt.Println("[live timing] no event or heat set, there is no heat to finish")
 			return "OK", nil
 		}
-		// set heat to finished
-		err = importer.SetHeatFinishTime(meeting, currentEvent, currentHeat)
-		return "OK", err
+		return "OK", liveTimingError(importer.SetHeatTime(meeting, event, heat, time.Time{}, misc.TimeNow().Add(-age)))
 	default:
 		return "ERROR: Unbekannte Aktion", nil
 	}
 }
 
-func AlgeTimeToDuration(t int) (time.Duration, error) {
-	//956128
-	tStr := strconv.Itoa(t)
-	tL := len(tStr)
-	h, _ := strconv.Atoi(tStr[tL-4 : tL-1])
-	s, _ := strconv.Atoi(tStr[:tL-4])
-	m := s / 60
-	H := m / 60
-	s = s % 60
-	m = m % 60
-	fmt.Println(
-		strconv.Itoa(H) + "h" +
-			strconv.Itoa(m) + "m" +
-			strconv.Itoa(s) + "s" +
-			strconv.Itoa(h) + "ms")
-	d, err := time.ParseDuration(
-		strconv.Itoa(H) + "h" +
-			strconv.Itoa(m) + "m" +
-			strconv.Itoa(s) + "s" +
-			strconv.Itoa(h) + "ms")
-	return d, err
+// liveTimingError marks errors that stay the same if the request is sent again, e.g. for a lane without a swimmer
+func liveTimingError(err error) error {
+	var status *importer.StatusError
+	if errors.As(err, &status) && (status.Status == http.StatusNotFound || status.Status == http.StatusBadRequest) {
+		return fmt.Errorf("%w: %w", ErrLiveTimingRefused, err)
+	}
+	return err
+}
+
+// AlgeTimeToDuration converts 1/10000 s, thousandths are kept
+func AlgeTimeToDuration(t int) time.Duration {
+	return time.Duration(t/10) * time.Millisecond
 }

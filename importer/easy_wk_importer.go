@@ -41,6 +41,15 @@ func SetHeatStartTime(meeting string, event int, heat int) error {
 	//return SetHeatTime(event, heat, misc.TimeNow(), time.Time{})
 }
 
+// SetHeatStartTimeAt sets the start of a heat that already happened a while ago
+func SetHeatStartTimeAt(meeting string, event int, heat int, at time.Time) error {
+	// fails if the heat doesn't exist, the import below would create it
+	if err := SetHeatStartTime(meeting, event, heat); err != nil {
+		return err
+	}
+	return SetHeatTime(meeting, event, heat, at, time.Time{})
+}
+
 // LastStartedHeat returns the heat of the meeting that was started last
 func LastStartedHeat(meeting string) (event int, heat int, startedAt time.Time, err error) {
 	current, err := hc.GetCurrentHeat(meeting)

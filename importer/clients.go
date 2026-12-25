@@ -39,6 +39,16 @@ func ctx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), requestTimeout)
 }
 
+// StatusError is returned if a service answered, but refused the request
+type StatusError struct {
+	Request string
+	Status  int
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("%s request returned: %d", e.Request, e.Status)
+}
+
 // importResult maps the services' import responses: 201 = created, 200 = updated.
 func importResult[T any](status int, created, updated *T, what string) (*T, bool, error) {
 	switch {
@@ -47,7 +57,7 @@ func importResult[T any](status int, created, updated *T, what string) (*T, bool
 	case status == http.StatusOK && updated != nil:
 		return updated, false, nil
 	default:
-		return nil, false, fmt.Errorf("import %s request returned: %d", what, status)
+		return nil, false, &StatusError{Request: "import " + what, Status: status}
 	}
 }
 
@@ -223,7 +233,7 @@ func (h *heatClient) SetHeatStart(meeting string, event int, number int) (*start
 		return nil, err
 	}
 	if res.JSON200 == nil {
-		return nil, fmt.Errorf("set heat start request returned: %d", res.StatusCode())
+		return nil, &StatusError{Request: "set heat start", Status: res.StatusCode()}
 	}
 	return res.JSON200, nil
 }
