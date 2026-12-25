@@ -107,7 +107,7 @@ func easyWkLivetimingRequest(request model.EasyWkActionRequest, source string) (
 	pwd := regexp.MustCompile(`[^a-zA-Z0-9 ]+`).ReplaceAllString(request.Password, "")
 	pwdIntern := regexp.MustCompile(`[^a-zA-Z0-9 ]+`).ReplaceAllString(importer.CurrentMeeting.Password, "")
 	if pwd != pwdIntern || request.Action == "" {
-		fmt.Printf("password or no action error with password '%s' and action '%s'\n", request.Password, request.Action)
+		fmt.Printf("password or no action error with action '%s'\n", request.Action)
 		return "ERROR: Passwort nicht korrekt oder keine Aktion definiert", nil
 	}
 
@@ -216,7 +216,7 @@ func AlgeLivetimingRequestWithPassword(request model.AlgeActionRequest) (string,
 	pwd := regexp.MustCompile(`[^a-zA-Z0-9 ]+`).ReplaceAllString(request.Password, "")
 	pwdIntern := regexp.MustCompile(`[^a-zA-Z0-9 ]+`).ReplaceAllString(importer.CurrentMeeting.Password, "")
 	if pwd != pwdIntern || request.Action == "" {
-		fmt.Printf("password or no action error with password '%s' and action '%s'\n", request.Password, request.Action)
+		fmt.Printf("password or no action error with action '%s'\n", request.Action)
 		return "ERROR: Passwort nicht korrekt oder keine Aktion definiert", nil
 	}
 

@@ -23,7 +23,7 @@ func SetEasyWkMeeting() {
 		println(err.Error())
 		return
 	}
-	fmt.Printf("set meeting for live services to: '%s'; password is: '%s'\n", CurrentMeeting.Meeting, CurrentMeeting.Password)
+	fmt.Printf("set meeting for live services to: '%s'\n", CurrentMeeting.Meeting)
 }
 
 func GetCurrentEasyWkMeetingId() string {

@@ -91,8 +91,6 @@ func easyWkLivetimingV3(c *gin.Context) {
 		return
 	}
 
-	println(request.Password)
-
 	str, err := service.EasyWkLivetimingRequestV3(model.EasyWkActionRequest(request))
 	if err != nil {
 		c.String(http.StatusInternalServerError, "ERROR: %s", err.Error())

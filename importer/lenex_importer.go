@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -607,6 +608,13 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 			go func(a elements.Athlete) {
 				defer wg.Done()
 				defer func() { <-sem }()
+				defer func() {
+					// a panic in a goroutine isn't caught by the caller and would end the whole service
+					if p := recover(); p != nil {
+						fmt.Printf("panic while importing athlete: %v\n%s\n", p, debug.Stack())
+						importError("athlete processing failed", fmt.Errorf("%v", p))
+					}
+				}()
 				if err := processAthleteForTeam(team.Name, *newTeam, a); err != nil {
 					importError("athlete processing failed", err)
 					return
