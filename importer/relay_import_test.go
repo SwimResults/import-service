@@ -31,6 +31,8 @@ type fakeBackend struct {
 	disqs    []map[string]any // {"start": …, "disqualification": …}
 	rankings []map[string]any
 
+	stored map[string]any // answers of GET requests by path
+
 	calls []recordedCall // every import request as it was sent
 	// fail answers a request with this status instead: 0 = normal answer, -1 = close the connection
 	fail func(path string, body map[string]any) int
@@ -67,6 +69,10 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if r.Method == http.MethodGet {
+		if data, found := fb.stored[r.URL.Path]; found {
+			_ = json.NewEncoder(w).Encode(data)
+			return
+		}
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/team/meet/"):
 			_, _ = io.WriteString(w, "[]")
@@ -81,6 +87,7 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(ev)
 		default:
 			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"message":"not found"}`)
 		}
 		return
 	}
@@ -353,32 +360,49 @@ func TestImportDsvResultFile_Relays(t *testing.T) {
 	assert.Equal(t, float64(63240000000), times["lap@100"])
 }
 
+// settings for the PDF files of EasyWk
+var easyWkStartList = importModel.ImportPdfStartListSettings{
+	EventSeparator:         "Wettkampf ",
+	EventRequiredStrings:   []string{"Meldezeit"},
+	EventNumberSeparator:   "-",
+	DistanceSeparator:      "m",
+	GenderMapping:          [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
+	HeatSeparator:          "Lauf",
+	HeatSkipStrings:        []string{"Finalabschnittes"},
+	HeatRequiredStrings:    []string{"Uhr", "Meldezeit"},
+	HeatNumberSeparator:    "/",
+	HeatTimeLeftSeparator:  "ca.",
+	HeatTimeRightSeparator: "Uhr",
+	HeatTimeLayout:         "15:04",
+	LaneSeparator:          "Bahn",
+	LaneSkipStrings:        []string{"Uhr", "Meldezeit"},
+	LaneNumberPattern:      "[0-9]+",
+	YearPattern:            "[0-9]{4}",
+	YearOpenString:         "Offen",
+	SwimTimePattern:        "[0-9]{2}:[0-9]{2},[0-9]{2}",
+}
+
+var easyWkResultList = importModel.ImportPdfResultListSettings{
+	OncePerEvent:                true,
+	EventSeparator:              "Wettkampf ",
+	EventRequiredStrings:        []string{"Endzeit"},
+	EventNumberSeparator:        "-",
+	DistanceSeparator:           "m",
+	GenderMapping:               [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
+	RatingSeparators:            []string{"Jahrgänge", "Offene Wertung"},
+	ResultSeparator:             "Endzeit",
+	ResultEndCutStrings:         []string{"disqualifiziert", "abgemeldet", "nicht am Start", "erzeugt mit"},
+	ResultPattern:               `[0-9]*\..*[0-9]{4}.*[0-9]{2}:[0-9]{2},[0-9]{2}`,
+	DisqualificationTimePattern: "[0-9]{2}:[0-9]{2}",
+	YearPattern:                 "[0-9]{4}",
+	SwimTimePattern:             "[0-9]{2}:[0-9]{2},[0-9]{2}",
+}
+
 func TestImportPdfStartList_Relays(t *testing.T) {
 	fb := newFakeBackend(t)
 
-	settings := importModel.ImportPdfStartListSettings{
-		EventSeparator:         "Wettkampf ",
-		EventRequiredStrings:   []string{"Meldezeit"},
-		EventNumberSeparator:   "-",
-		DistanceSeparator:      "m",
-		GenderMapping:          [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
-		HeatSeparator:          "Lauf",
-		HeatSkipStrings:        []string{"Finalabschnittes"},
-		HeatRequiredStrings:    []string{"Uhr", "Meldezeit"},
-		HeatNumberSeparator:    "/",
-		HeatTimeLeftSeparator:  "ca.",
-		HeatTimeRightSeparator: "Uhr",
-		HeatTimeLayout:         "15:04",
-		LaneSeparator:          "Bahn",
-		LaneSkipStrings:        []string{"Uhr", "Meldezeit"},
-		LaneNumberPattern:      "[0-9]+",
-		YearPattern:            "[0-9]{4}",
-		YearOpenString:         "Offen",
-		SwimTimePattern:        "[0-9]{2}:[0-9]{2},[0-9]{2}",
-	}
-
 	// Wettkampf 11 - 4x50m Freistil mixed, Lauf 1/3: Bahn 1 1. Mannschaft (X)  2009 SC Eintracht Berlin e.V. 02:47,31 …
-	_, err := ImportPdfStartListFile("../assets/ME_25.pdf", "TEST22", nil, []int{11}, settings)
+	_, err := ImportPdfStartListFile("../assets/ME_25.pdf", "TEST22", nil, []int{11}, easyWkStartList)
 	require.NoError(t, err)
 
 	assert.Equal(t, "4x50", fb.events["11"]["relay_distance"])
@@ -398,24 +422,8 @@ func TestImportPdfResultList_Relays(t *testing.T) {
 	fb := newFakeBackend(t)
 	fb.events["11"] = map[string]any{"_id": "0000000000000000000000aa", "number": 11, "distance": 200, "relay_distance": "4x50"}
 
-	settings := importModel.ImportPdfResultListSettings{
-		OncePerEvent:                true,
-		EventSeparator:              "Wettkampf ",
-		EventRequiredStrings:        []string{"Endzeit"},
-		EventNumberSeparator:        "-",
-		DistanceSeparator:           "m",
-		GenderMapping:               [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
-		RatingSeparators:            []string{"Jahrgänge", "Offene Wertung"},
-		ResultSeparator:             "Endzeit",
-		ResultEndCutStrings:         []string{"disqualifiziert", "abgemeldet", "nicht am Start", "erzeugt mit"},
-		ResultPattern:               `[0-9]*\..*[0-9]{4}.*[0-9]{2}:[0-9]{2},[0-9]{2}`,
-		DisqualificationTimePattern: "[0-9]{2}:[0-9]{2}",
-		YearPattern:                 "[0-9]{4}",
-		SwimTimePattern:             "[0-9]{2}:[0-9]{2},[0-9]{2}",
-	}
-
 	// Wettkampf 11 - 4x50m Freistil mixed … Endzeit1. 1. Mannschaft2006Aqua Berlin e.V.02:02,6724Sieg, Joshua2006 (M)50m: …
-	_, err := ImportPdfResultListFile("../assets/Protokoll_24.pdf", "TEST19", nil, []int{11}, settings)
+	_, err := ImportPdfResultListFile("../assets/Protokoll_24.pdf", "TEST19", nil, []int{11}, easyWkResultList)
 	require.NoError(t, err)
 
 	var rows []string

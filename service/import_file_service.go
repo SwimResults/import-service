@@ -102,6 +102,9 @@ func finishImport(sessionID string, name string, stats *model.ImportFileStats) {
 	if sessionID == "" {
 		return
 	}
+	for _, row := range stats.UnreadableRows[:min(len(stats.UnreadableRows), shownProblems)] {
+		SendLog(sessionID, "Not readable: "+row, "warning")
+	}
 	if stats.Failed == 0 {
 		SendProgress(sessionID, 100, "Import completed")
 		SendLog(sessionID, name+" finished successfully", "success")

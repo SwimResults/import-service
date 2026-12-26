@@ -52,6 +52,11 @@ func getFileReader(file string) (io.Reader, error) {
 }
 
 func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	return liveServices().importDsvDefinitionFile(file, meeting, exclude, include)
+}
+
+func (s services) importDsvDefinitionFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	ec := s.ec
 
 	var stats importModel.ImportFileStats
 
@@ -73,7 +78,7 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 
 	println("read definition")
 
-	if err := importDsvRankings(def.Wertungen, meeting, func(int) bool { return true }, &stats); err != nil {
+	if err := s.importDsvRankings(def.Wertungen, meeting, func(event int) bool { return IsEventImportable(event, exclude, include) }, &stats); err != nil {
 		return nil, err
 	}
 
@@ -143,6 +148,11 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 }
 
 func ImportDsvResultFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	return liveServices().importDsvResultFile(file, meeting, exclude, include)
+}
+
+func (s services) importDsvResultFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	sc, dc, ac, tc := s.sc, s.dc, s.ac, s.tc
 
 	var stats importModel.ImportFileStats
 
@@ -176,7 +186,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 	importable := func(event int) bool {
 		return !unusedEvents[event] && IsEventImportable(event, exclude, include)
 	}
-	if err := importDsvRankings(erg.Wertungen, meeting, importable, &stats); err != nil {
+	if err := s.importDsvRankings(erg.Wertungen, meeting, importable, &stats); err != nil {
 		return &stats, err
 	}
 
@@ -538,7 +548,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 
 // importDsvRankings imports the WERTUNGen of the events accepted by importable as rankings, with their position
 // within the event as ordering
-func importDsvRankings(wertungen []elements.Wertung, meeting string, importable func(event int) bool, stats *importModel.ImportFileStats) error {
+func (s services) importDsvRankings(wertungen []elements.Wertung, meeting string, importable func(event int) bool, stats *importModel.ImportFileStats) error {
 	ordering := map[int]int{}
 	for _, dsvRanking := range wertungen {
 		if !importable(dsvRanking.Wettkampfnummer) {
@@ -546,7 +556,7 @@ func importDsvRankings(wertungen []elements.Wertung, meeting string, importable 
 		}
 		ordering[dsvRanking.Wettkampfnummer]++
 
-		newRanking, created, err := rc.ImportRanking(dsvRankingModel(dsvRanking, meeting, ordering[dsvRanking.Wettkampfnummer]))
+		newRanking, created, err := s.rc.ImportRanking(dsvRankingModel(dsvRanking, meeting, ordering[dsvRanking.Wettkampfnummer]))
 		if err != nil {
 			importFailed(stats, fmt.Sprintf("event %d, age group '%s'", dsvRanking.Wettkampfnummer, dsvRanking.Wertungsname), err)
 			if err := stats.Unreachable(); err != nil {
