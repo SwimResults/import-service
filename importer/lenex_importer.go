@@ -27,6 +27,11 @@ import (
 type ProgressCallback func(progress float64, message string)
 
 func ImportLenexFile(file string, meeting string, exclude []int, include []int, features []string, stg importModel.ImportSetting, progressCallback ProgressCallback) (*importModel.ImportFileStats, error) {
+	return liveServices().importLenexFile(file, meeting, exclude, include, features, stg, progressCallback)
+}
+
+func (s services) importLenexFile(file string, meeting string, exclude []int, include []int, features []string, stg importModel.ImportSetting, progressCallback ProgressCallback) (*importModel.ImportFileStats, error) {
+	ec, hc, sc, dc, rc, ac, tc := s.ec, s.hc, s.sc, s.dc, s.rc, s.ac, s.tc
 	var stats importModel.ImportFileStats
 
 	// Helper function to handle nil callback

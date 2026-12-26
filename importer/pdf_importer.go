@@ -77,12 +77,16 @@ func GetPdfReader(file string) (*pdf.Reader, error) {
 // ImportPdfStartListFile takes the path to a pdf file that contains a start
 // list and runs the import ImportPdfStartList
 func ImportPdfStartListFile(file string, meeting string, exclude []int, include []int, stg importModel.ImportPdfStartListSettings) (*importModel.ImportFileStats, error) {
+	return liveServices().importPdfStartListFile(file, meeting, exclude, include, stg)
+}
+
+func (s services) importPdfStartListFile(file string, meeting string, exclude []int, include []int, stg importModel.ImportPdfStartListSettings) (*importModel.ImportFileStats, error) {
 	text, err := GetPdfFileContent(file)
 	if err != nil {
 		return nil, err
 	}
 
-	return ImportPdfStartList(text, meeting, exclude, include, stg)
+	return s.importPdfStartList(text, meeting, exclude, include, stg)
 }
 
 // ImportPdfStartList takes the path to a pdf file that contains a start
@@ -92,6 +96,11 @@ func ImportPdfStartListFile(file string, meeting string, exclude []int, include 
 //
 // For import process details see documentation on GitHub.
 func ImportPdfStartList(text string, meeting string, exclude []int, include []int, stg importModel.ImportPdfStartListSettings) (*importModel.ImportFileStats, error) {
+	return liveServices().importPdfStartList(text, meeting, exclude, include, stg)
+}
+
+func (s services) importPdfStartList(text string, meeting string, exclude []int, include []int, stg importModel.ImportPdfStartListSettings) (*importModel.ImportFileStats, error) {
+	ec, hc, sc, ac, tc := s.ec, s.hc, s.sc, s.ac, s.tc
 
 	var stats importModel.ImportFileStats
 	var err error
@@ -191,7 +200,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 			heatNumberString := trim(substr(heatString, stg.HeatNumberSeparator))
 			heat.Number, err = strconv.Atoi(heatNumberString)
 			if err != nil {
-				importError(fmt.Sprintf("failed to parse number for heat %d/%s!", event.Number, heatNumberString), err)
+				unreadable(&stats, fmt.Sprintf("failed to parse number for heat %d/%s!", event.Number, heatNumberString), err)
 				continue
 			}
 
@@ -200,7 +209,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				heatTimeString = trim(substrr(substr(heatString, stg.HeatTimeRightSeparator), stg.HeatTimeLeftSeparator))
 				heat.StartEstimation, err = time.Parse(stg.HeatTimeLayout, heatTimeString)
 				if err != nil {
-					importError(fmt.Sprintf("failed to parse time for heat %d/%d!", event.Number, heat.Number), err)
+					unreadable(&stats, fmt.Sprintf("failed to parse time for heat %d/%d!", event.Number, heat.Number), err)
 					continue
 				}
 			} else {
@@ -261,7 +270,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				}
 
 				if len(yearSplit) < 2 {
-					importError(fmt.Sprintf("no year found for lane %d/%d with content '%s'", event.Number, heat.Number, laneString), errors.New("unexpected lane format"))
+					unreadable(&stats, fmt.Sprintf("no year found for lane %d/%d with content '%s'", event.Number, heat.Number, laneString), errors.New("unexpected lane format"))
 					continue
 				}
 
@@ -279,7 +288,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 
 				laneNumber, err := strconv.Atoi(laneNumberString)
 				if err != nil {
-					importError(fmt.Sprintf("failed to parse number for lane %d/%d/%s!", event.Number, heat.Number, laneNumberString), err)
+					unreadable(&stats, fmt.Sprintf("failed to parse number for lane %d/%d/%s!", event.Number, heat.Number, laneNumberString), err)
 					continue
 				}
 
@@ -287,7 +296,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				if !isOpen {
 					athleteYear, err = strconv.Atoi(yearString)
 					if err != nil {
-						importError(fmt.Sprintf("failed to parse athlete year for lane %d/%d/%d!", event.Number, heat.Number, laneNumber), err)
+						unreadable(&stats, fmt.Sprintf("failed to parse athlete year for lane %d/%d/%d!", event.Number, heat.Number, laneNumber), err)
 						continue
 					}
 				}
@@ -385,7 +394,7 @@ func ImportPdfStartList(text string, meeting string, exclude []int, include []in
 				swimTimeString := swimTimeRestString[:8]
 				dur, err := SwimTimeToDuration(swimTimeString)
 				if err != nil {
-					importError(fmt.Sprintf("failed to parse duration for start %d/%d/%d with content '%s'", event.Number, heat.Number, start.Lane, swimTimeString), err)
+					unreadable(&stats, fmt.Sprintf("failed to parse duration for start %d/%d/%d with content '%s'", event.Number, heat.Number, start.Lane, swimTimeString), err)
 					continue
 				}
 
@@ -426,12 +435,16 @@ type importedKey struct {
 // ImportPdfResultListFile takes the path to a pdf file that contains a result
 // list and runs the import ImportPdfResultList
 func ImportPdfResultListFile(file string, meeting string, exclude []int, include []int, stg importModel.ImportPdfResultListSettings) (*importModel.ImportFileStats, error) {
+	return liveServices().importPdfResultListFile(file, meeting, exclude, include, stg)
+}
+
+func (s services) importPdfResultListFile(file string, meeting string, exclude []int, include []int, stg importModel.ImportPdfResultListSettings) (*importModel.ImportFileStats, error) {
 	text, err := GetPdfFileContent(file)
 	if err != nil {
 		return nil, err
 	}
 
-	return ImportPdfResultList(text, meeting, exclude, include, stg)
+	return s.importPdfResultList(text, meeting, exclude, include, stg)
 }
 
 // ImportPdfResultList takes the path to a pdf file that contains a result
@@ -441,6 +454,11 @@ func ImportPdfResultListFile(file string, meeting string, exclude []int, include
 //
 // For import process details see documentation on GitHub.
 func ImportPdfResultList(text string, meeting string, exclude []int, include []int, stg importModel.ImportPdfResultListSettings) (*importModel.ImportFileStats, error) {
+	return liveServices().importPdfResultList(text, meeting, exclude, include, stg)
+}
+
+func (s services) importPdfResultList(text string, meeting string, exclude []int, include []int, stg importModel.ImportPdfResultListSettings) (*importModel.ImportFileStats, error) {
+	ec, sc, dc, tc := s.ec, s.sc, s.dc, s.tc
 
 	var stats importModel.ImportFileStats
 	var err error
@@ -682,7 +700,7 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			rankingSplit := strings.SplitN(result, ".", 2)
 			ranking, err := strconv.Atoi(trim(rankingSplit[0]))
 			if err != nil {
-				importError(fmt.Sprintf("failed to parse ranking for result in event %d with content '%s'", ev, result), err)
+				unreadable(&stats, fmt.Sprintf("failed to parse ranking for result in event %d with content '%s'", ev, result), err)
 				continue
 			}
 
@@ -695,13 +713,13 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			}
 			athleteYearString := trim(substrr(rankingSplit[1], athleteName))
 			if len(athleteYearString) < 4 {
-				importError(fmt.Sprintf("failed to find year for result e: %d a: %s with content '%s'", ev, athleteName, result), errors.New("unexpected result format"))
+				unreadable(&stats, fmt.Sprintf("failed to find year for result e: %d a: %s with content '%s'", ev, athleteName, result), errors.New("unexpected result format"))
 				continue
 			}
 			athleteYearString = athleteYearString[:4]
 			athleteYear, err := strconv.Atoi(athleteYearString)
 			if err != nil {
-				importError(fmt.Sprintf("failed to parse year for result e: %d a: %s with content '%s'", ev, athleteName, athleteYearString), err)
+				unreadable(&stats, fmt.Sprintf("failed to parse year for result e: %d a: %s with content '%s'", ev, athleteName, athleteYearString), err)
 				continue
 			}
 
@@ -709,14 +727,14 @@ func ImportPdfResultList(text string, meeting string, exclude []int, include []i
 			swimTimeSplit := swimTimeRegex.Split(rankingSplit[1], 2)
 			swimTimeString := trim(substrr(rankingSplit[1], swimTimeSplit[0]))
 			if len(swimTimeString) < 8 {
-				importError(fmt.Sprintf("failed to find swimtime for result e: %d a: %s with content '%s'", ev, athleteName, result), errors.New("unexpected result format"))
+				unreadable(&stats, fmt.Sprintf("failed to find swimtime for result e: %d a: %s with content '%s'", ev, athleteName, result), errors.New("unexpected result format"))
 				continue
 			}
 			swimTimeString = swimTimeString[:8]
 
 			swimTime, err := SwimTimeToDuration(swimTimeString)
 			if err != nil {
-				importError(fmt.Sprintf("failed to parse swimtime for result e: %d a: %s (%d) with content '%s'", ev, athleteName, athleteYear, swimTimeString), err)
+				unreadable(&stats, fmt.Sprintf("failed to parse swimtime for result e: %d a: %s (%d) with content '%s'", ev, athleteName, athleteYear, swimTimeString), err)
 				continue
 			}
 

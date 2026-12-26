@@ -22,6 +22,9 @@ type ImportFileStats struct {
 	Failed   int      `json:"failed"`   // rows that could not be imported
 	Problems []string `json:"problems"` // description of the first ones
 
+	Unreadable     int      `json:"unreadable"`      // rows of a PDF that could not be read
+	UnreadableRows []string `json:"unreadable_rows"` // description of the first ones
+
 	mu          sync.Mutex // Lenex athletes are imported in parallel
 	unreachable int
 	lastError   error
@@ -46,6 +49,16 @@ func (stats *ImportFileStats) Fail(what string, err error) {
 	if errors.As(err, &noAnswer) {
 		stats.unreachable++
 		stats.lastError = err
+	}
+}
+
+// CouldNotRead notes a row of the file that isn't in the expected format
+func (stats *ImportFileStats) CouldNotRead(what string, err error) {
+	stats.mu.Lock()
+	defer stats.mu.Unlock()
+	stats.Unreadable++
+	if len(stats.UnreadableRows) < maxProblems {
+		stats.UnreadableRows = append(stats.UnreadableRows, fmt.Sprintf("%s: %v", what, err))
 	}
 }
 

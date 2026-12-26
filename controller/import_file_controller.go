@@ -19,6 +19,7 @@ import (
 
 func importFileController() {
 	security.Route(router, http.MethodPost, "/file", security.PermissionManager, importFile)
+	security.Route(router, http.MethodPost, "/file/preview", security.PermissionManager, previewFile)
 	security.Route(router, http.MethodGet, "/stream/:sessionId", security.PermissionManager, streamProgress)
 	security.Route(router, http.MethodPost, "/pdf_to_text", security.PermissionManager, readPdfToText)
 	security.Route(router, http.MethodPost, "/certificates", security.PermissionManager, importCertificates)
@@ -47,6 +48,38 @@ func importFile(c *gin.Context) {
 	}
 
 	c.Status(http.StatusOK)
+}
+
+// previewFile takes the same request as importFile, but only answers what the import would change
+func previewFile(c *gin.Context) {
+	request, cleanup, err := parseImportFileRequest(c)
+	if errors.Is(err, errAccessDenied) {
+		return // already answered
+	}
+	if err != nil {
+		c.IndentedJSON(http.StatusBadRequest, gin.H{"message": err.Error()})
+		return
+	}
+	defer cleanup()
+	if strings.HasPrefix(c.ContentType(), "multipart/") {
+		defer os.Remove(request.Url) // the upload; the import sends the file again
+	}
+
+	if !requireMeetingAccess(c, request.Meeting) {
+		return
+	}
+
+	preview, err := service.PreviewFile(request)
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, preview)
+	case errors.Is(err, service.ErrImportRunning):
+		c.IndentedJSON(http.StatusConflict, gin.H{"message": err.Error()})
+	case errors.Is(err, service.ErrPreviewFile):
+		c.IndentedJSON(http.StatusUnprocessableEntity, gin.H{"message": err.Error()})
+	default:
+		c.IndentedJSON(http.StatusServiceUnavailable, gin.H{"message": err.Error()})
+	}
 }
 
 // parseImportFileRequest supports both JSON (existing clients) and multipart uploads (new clients).
