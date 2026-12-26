@@ -87,6 +87,7 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(ev)
 		default:
 			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"message":"not found"}`)
 		}
 		return
 	}

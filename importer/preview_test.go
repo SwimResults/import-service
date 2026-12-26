@@ -14,7 +14,7 @@ import (
 
 func (fb *fakeBackend) knowStyles() {
 	fb.stored = map[string]any{}
-	for _, style := range []string{"FREE", "BACK", "BREAST", "FLY", "MEDLEY", "F", "S", "R", "B", "L"} {
+	for _, style := range []string{"FREE", "BACK", "BREAST", "FLY", "MEDLEY", "F", "S", "R", "B", "L", "Freistil", "Schmetterling"} {
 		fb.stored["/style/name/"+style] = map[string]any{"name": style}
 	}
 }
