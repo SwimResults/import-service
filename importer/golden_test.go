@@ -128,7 +128,7 @@ func TestGolden(t *testing.T) {
 var golden = map[string]string{
 	"dsv definition 2022":                   "/event/import 70, /ranking/import 230, bbd847d7093d74de",
 	"dsv definition 2023":                   "/event/import 70, /ranking/import 230, ed9def2e60643b74",
-	"dsv definition some events":            "/event/import 2, /ranking/import 230, 4c86fc958f911467",
+	"dsv definition some events":            "/event/import 2, /ranking/import 7, b00d7d959e89420b",
 	"dsv results 2022":                      "/athlete/import 1758, /disqualification/import 218, /ranking/import 230, /result/import 2709, /start/import 1826, /team/import 21, c6ad951701357c5c",
 	"dsv results 7":                         "/athlete/import 885, /disqualification/import 109, /ranking/import 141, /result/import 1093, /start/import 890, /team/import 17, 8f4545e9976e1994",
 	"dsv results":                           "/athlete/import 2308, /disqualification/import 163, /ranking/import 230, /result/import 3784, /start/import 2367, /team/import 38, fef85d6ca37b6b0e",

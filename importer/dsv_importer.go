@@ -78,7 +78,7 @@ func (s services) importDsvDefinitionFile(file string, meeting string, exclude [
 
 	println("read definition")
 
-	if err := s.importDsvRankings(def.Wertungen, meeting, func(int) bool { return true }, &stats); err != nil {
+	if err := s.importDsvRankings(def.Wertungen, meeting, func(event int) bool { return IsEventImportable(event, exclude, include) }, &stats); err != nil {
 		return nil, err
 	}
 
