@@ -4,6 +4,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
+
+	importModel "github.com/swimresults/import-service/model"
+	"github.com/swimresults/swimresults-api/go/athleteapi"
+	"github.com/swimresults/swimresults-api/go/meetingapi"
+	"github.com/swimresults/swimresults-api/go/startapi"
 )
 
 //var startServiceUrl = "https://api.swimresults.de/start/v1/"
@@ -27,6 +33,46 @@ var rc = &rankingClient{newStartAPI(startServiceUrl)}
 var lc = &liveClient{newStartAPI(startServiceUrl)}
 var ac = &athleteClient{newAthleteAPI(athleteServiceUrl)}
 var tc = &teamClient{newAthleteAPI(athleteServiceUrl)}
+
+// services is what an import writes to: the real services, or a stand-in that only notes the changes (see preview.go).
+type services struct {
+	ec eventImporter
+	hc heatImporter
+	sc startImporter
+	dc disqualificationImporter
+	rc rankingImporter
+	ac athleteImporter
+	tc teamImporter
+}
+
+type eventImporter interface {
+	ImportEvent(event meetingapi.Event, styleName string, partNumber int) (*meetingapi.Event, bool, error)
+	GetEventByMeetingAndNumber(meeting string, number int) (*meetingapi.Event, error)
+}
+type heatImporter interface {
+	ImportHeat(heat startapi.Heat) (*startapi.Heat, bool, error)
+}
+type startImporter interface {
+	ImportStart(start startapi.Start) (*startapi.Start, bool, error)
+	ImportResult(start startapi.Start, result startapi.Result) (*startapi.Result, bool, error)
+}
+type disqualificationImporter interface {
+	ImportDisqualification(start startapi.Start, reason string, disqType string, timeOfAnnouncement time.Time) (*startapi.Disqualification, bool, error)
+}
+type rankingImporter interface {
+	ImportRanking(ranking startapi.Ranking) (*startapi.Ranking, bool, error)
+}
+type athleteImporter interface {
+	ImportAthlete(athlete athleteapi.Athlete, meeting string) (*athleteapi.Athlete, bool, error)
+}
+type teamImporter interface {
+	ImportTeam(team athleteapi.Team, meeting string) (*athleteapi.Team, bool, error)
+	GetTeamsByMeeting(meeting string) (*[]athleteapi.Team, bool, error)
+}
+
+func liveServices() services {
+	return services{ec: ec, hc: hc, sc: sc, dc: dc, rc: rc, ac: ac, tc: tc}
+}
 
 func IsEventImportable(ev int, ex []int, in []int) bool {
 	if ex != nil && len(ex) > 0 {
@@ -87,6 +133,19 @@ func importError(text string, err error) {
 	fmt.Println(err)
 	fmt.Println("\033[0m")
 }
+
+// importFailed prints a row that could not be imported and notes it in the statistics
+func importFailed(stats *importModel.ImportFileStats, text string, err error) {
+	importError(text, err)
+	stats.Fail(text, err)
+}
+
+// unreadable prints a row that isn't in the expected format and notes it in the statistics
+func unreadable(stats *importModel.ImportFileStats, text string, err error) {
+	importError(text, err)
+	stats.CouldNotRead(text, err)
+}
+
 func importWarning(text string) {
 	fmt.Println("\033[35m" + text)
 	fmt.Println("\033[0m")

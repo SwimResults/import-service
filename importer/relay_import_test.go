@@ -1,6 +1,8 @@
 package importer
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,12 +25,22 @@ import (
 // entity plus an _id (201), and recorded for assertions.
 type fakeBackend struct {
 	mu       sync.Mutex
-	nextId   int
 	events   map[string]map[string]any // event number -> event
 	starts   []map[string]any
 	results  []map[string]any // {"start": …, "result": …}
 	disqs    []map[string]any // {"start": …, "disqualification": …}
 	rankings []map[string]any
+
+	stored map[string]any // answers of GET requests by path
+
+	calls []recordedCall // every import request as it was sent
+	// fail answers a request with this status instead: 0 = normal answer, -1 = close the connection
+	fail func(path string, body map[string]any) int
+}
+
+type recordedCall struct {
+	path string
+	body map[string]any
 }
 
 func newFakeBackend(t *testing.T) *fakeBackend {
@@ -57,6 +69,10 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if r.Method == http.MethodGet {
+		if data, found := fb.stored[r.URL.Path]; found {
+			_ = json.NewEncoder(w).Encode(data)
+			return
+		}
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/team/meet/"):
 			_, _ = io.WriteString(w, "[]")
@@ -71,6 +87,7 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(ev)
 		default:
 			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"message":"not found"}`)
 		}
 		return
 	}
@@ -79,14 +96,27 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
 	_ = json.Unmarshal(b, &body)
 
+	var sent map[string]any
+	_ = json.Unmarshal(b, &sent)
+	fb.calls = append(fb.calls, recordedCall{r.URL.Path, sent})
+	if fb.fail != nil {
+		if status := fb.fail(r.URL.Path, sent); status == -1 {
+			panic(http.ErrAbortHandler)
+		} else if status != 0 {
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, `{"message":"failed on purpose"}`)
+			return
+		}
+	}
+
 	withId := func(m any) map[string]any {
 		e, _ := m.(map[string]any)
 		if e == nil {
 			e = map[string]any{}
 		}
 		if id, _ := e["_id"].(string); id == "" {
-			fb.nextId++
-			e["_id"] = fmt.Sprintf("%024x", fb.nextId)
+			// from the content, not a counter: parallel imports would get different ids on every run
+			e["_id"] = contentId(e)
 		}
 		return e
 	}
@@ -112,6 +142,8 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	case "/result/import":
 		answer, _ = body["result"].(map[string]any)
 		fb.results = append(fb.results, body)
+	case "/certificate/import":
+		answer = body
 	case "/disqualification/import":
 		answer = withId(body["disqualification"])
 		fb.disqs = append(fb.disqs, body)
@@ -122,6 +154,12 @@ func (fb *fakeBackend) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(answer)
+}
+
+func contentId(e map[string]any) string {
+	b, _ := json.Marshal(e)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:12])
 }
 
 func (fb *fakeBackend) relayStarts() []map[string]any {
@@ -322,32 +360,49 @@ func TestImportDsvResultFile_Relays(t *testing.T) {
 	assert.Equal(t, float64(63240000000), times["lap@100"])
 }
 
+// settings for the PDF files of EasyWk
+var easyWkStartList = importModel.ImportPdfStartListSettings{
+	EventSeparator:         "Wettkampf ",
+	EventRequiredStrings:   []string{"Meldezeit"},
+	EventNumberSeparator:   "-",
+	DistanceSeparator:      "m",
+	GenderMapping:          [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
+	HeatSeparator:          "Lauf",
+	HeatSkipStrings:        []string{"Finalabschnittes"},
+	HeatRequiredStrings:    []string{"Uhr", "Meldezeit"},
+	HeatNumberSeparator:    "/",
+	HeatTimeLeftSeparator:  "ca.",
+	HeatTimeRightSeparator: "Uhr",
+	HeatTimeLayout:         "15:04",
+	LaneSeparator:          "Bahn",
+	LaneSkipStrings:        []string{"Uhr", "Meldezeit"},
+	LaneNumberPattern:      "[0-9]+",
+	YearPattern:            "[0-9]{4}",
+	YearOpenString:         "Offen",
+	SwimTimePattern:        "[0-9]{2}:[0-9]{2},[0-9]{2}",
+}
+
+var easyWkResultList = importModel.ImportPdfResultListSettings{
+	OncePerEvent:                true,
+	EventSeparator:              "Wettkampf ",
+	EventRequiredStrings:        []string{"Endzeit"},
+	EventNumberSeparator:        "-",
+	DistanceSeparator:           "m",
+	GenderMapping:               [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
+	RatingSeparators:            []string{"Jahrgänge", "Offene Wertung"},
+	ResultSeparator:             "Endzeit",
+	ResultEndCutStrings:         []string{"disqualifiziert", "abgemeldet", "nicht am Start", "erzeugt mit"},
+	ResultPattern:               `[0-9]*\..*[0-9]{4}.*[0-9]{2}:[0-9]{2},[0-9]{2}`,
+	DisqualificationTimePattern: "[0-9]{2}:[0-9]{2}",
+	YearPattern:                 "[0-9]{4}",
+	SwimTimePattern:             "[0-9]{2}:[0-9]{2},[0-9]{2}",
+}
+
 func TestImportPdfStartList_Relays(t *testing.T) {
 	fb := newFakeBackend(t)
 
-	settings := importModel.ImportPdfStartListSettings{
-		EventSeparator:         "Wettkampf ",
-		EventRequiredStrings:   []string{"Meldezeit"},
-		EventNumberSeparator:   "-",
-		DistanceSeparator:      "m",
-		GenderMapping:          [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
-		HeatSeparator:          "Lauf",
-		HeatSkipStrings:        []string{"Finalabschnittes"},
-		HeatRequiredStrings:    []string{"Uhr", "Meldezeit"},
-		HeatNumberSeparator:    "/",
-		HeatTimeLeftSeparator:  "ca.",
-		HeatTimeRightSeparator: "Uhr",
-		HeatTimeLayout:         "15:04",
-		LaneSeparator:          "Bahn",
-		LaneSkipStrings:        []string{"Uhr", "Meldezeit"},
-		LaneNumberPattern:      "[0-9]+",
-		YearPattern:            "[0-9]{4}",
-		YearOpenString:         "Offen",
-		SwimTimePattern:        "[0-9]{2}:[0-9]{2},[0-9]{2}",
-	}
-
 	// Wettkampf 11 - 4x50m Freistil mixed, Lauf 1/3: Bahn 1 1. Mannschaft (X)  2009 SC Eintracht Berlin e.V. 02:47,31 …
-	_, err := ImportPdfStartListFile("../assets/ME_25.pdf", "TEST22", nil, []int{11}, settings)
+	_, err := ImportPdfStartListFile("../assets/ME_25.pdf", "TEST22", nil, []int{11}, easyWkStartList)
 	require.NoError(t, err)
 
 	assert.Equal(t, "4x50", fb.events["11"]["relay_distance"])
@@ -367,24 +422,8 @@ func TestImportPdfResultList_Relays(t *testing.T) {
 	fb := newFakeBackend(t)
 	fb.events["11"] = map[string]any{"_id": "0000000000000000000000aa", "number": 11, "distance": 200, "relay_distance": "4x50"}
 
-	settings := importModel.ImportPdfResultListSettings{
-		OncePerEvent:                true,
-		EventSeparator:              "Wettkampf ",
-		EventRequiredStrings:        []string{"Endzeit"},
-		EventNumberSeparator:        "-",
-		DistanceSeparator:           "m",
-		GenderMapping:               [3][2]string{{"männlich", "MALE"}, {"weiblich", "FEMALE"}, {"mixed", "MIXED"}},
-		RatingSeparators:            []string{"Jahrgänge", "Offene Wertung"},
-		ResultSeparator:             "Endzeit",
-		ResultEndCutStrings:         []string{"disqualifiziert", "abgemeldet", "nicht am Start", "erzeugt mit"},
-		ResultPattern:               `[0-9]*\..*[0-9]{4}.*[0-9]{2}:[0-9]{2},[0-9]{2}`,
-		DisqualificationTimePattern: "[0-9]{2}:[0-9]{2}",
-		YearPattern:                 "[0-9]{4}",
-		SwimTimePattern:             "[0-9]{2}:[0-9]{2},[0-9]{2}",
-	}
-
 	// Wettkampf 11 - 4x50m Freistil mixed … Endzeit1. 1. Mannschaft2006Aqua Berlin e.V.02:02,6724Sieg, Joshua2006 (M)50m: …
-	_, err := ImportPdfResultListFile("../assets/Protokoll_24.pdf", "TEST19", nil, []int{11}, settings)
+	_, err := ImportPdfResultListFile("../assets/Protokoll_24.pdf", "TEST19", nil, []int{11}, easyWkResultList)
 	require.NoError(t, err)
 
 	var rows []string

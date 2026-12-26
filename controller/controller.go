@@ -38,6 +38,8 @@ func Run() {
 	p := ginprometheus.NewWithConfig(ginprometheus.Config{
 		Subsystem: "gin",
 	})
+	// count per route, not per requested address: otherwise the list grows with every id
+	p.ReqCntURLLabelMappingFn = func(c *gin.Context) string { return c.FullPath() }
 	p.Use(router)
 
 	router.Use(security.AuthMiddleware())

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,6 +27,11 @@ import (
 type ProgressCallback func(progress float64, message string)
 
 func ImportLenexFile(file string, meeting string, exclude []int, include []int, features []string, stg importModel.ImportSetting, progressCallback ProgressCallback) (*importModel.ImportFileStats, error) {
+	return liveServices().importLenexFile(file, meeting, exclude, include, features, stg, progressCallback)
+}
+
+func (s services) importLenexFile(file string, meeting string, exclude []int, include []int, features []string, stg importModel.ImportSetting, progressCallback ProgressCallback) (*importModel.ImportFileStats, error) {
+	ec, hc, sc, dc, rc, ac, tc := s.ec, s.hc, s.sc, s.dc, s.rc, s.ac, s.tc
 	var stats importModel.ImportFileStats
 
 	// Helper function to handle nil callback
@@ -89,7 +95,11 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		return nil, err
 	}
 
+	if len(lenex.Meets) == 0 {
+		return nil, errors.New("no meeting in the Lenex file")
+	}
 	meet := lenex.Meets[0]
+	running := runningLenexEvents(meet)
 
 	eventOrdering := 1
 	meetingYear := meet.AgeDate.Value.Year()
@@ -138,13 +148,13 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 		newStart, c, err := sc.ImportStart(start)
 		if err != nil {
-			return err
+			return fmt.Errorf("event %d, start: %w", eventNumber, err)
 		}
 		if c {
-			stats.Created.Starts++
+			stats.Count(func() { stats.Created.Starts++ })
 			fmt.Printf("[ ! ] start has been created from entry: id: '%s'; event: '%d', name: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
 		}
-		stats.Imported.Starts++
+		stats.Count(func() { stats.Imported.Starts++ })
 
 		// progress unit: entry processed
 		atomic.AddInt64(&processedItems64, 1)
@@ -157,10 +167,10 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 			_, _, err = sc.ImportResult(*newStart, resultModel)
 			if err != nil {
-				return err
+				return fmt.Errorf("event %d, entry time: %w", eventNumber, err)
 			}
-			stats.Created.Results++
-			stats.Imported.Results++
+			stats.Count(func() { stats.Created.Results++ })
+			stats.Count(func() { stats.Imported.Results++ })
 		}
 		return nil
 	}
@@ -193,13 +203,13 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 		newStart, c, err := sc.ImportStart(start)
 		if err != nil {
-			return err
+			return fmt.Errorf("event %d, start: %w", eventNumber, err)
 		}
 		if c {
-			stats.Created.Starts++
+			stats.Count(func() { stats.Created.Starts++ })
 			fmt.Printf("[ ! ] start has been created from result: id: '%s'; event: '%d', name: '%s'\n", newStart.Identifier, newStart.Event, newStart.AthleteName)
 		}
-		stats.Imported.Starts++
+		stats.Count(func() { stats.Imported.Starts++ })
 
 		if slices.Contains(features, "result") {
 			var times []startModel.Result
@@ -215,10 +225,10 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 			for _, t := range times {
 				_, _, err = sc.ImportResult(*newStart, t)
 				if err != nil {
-					return err
+					return fmt.Errorf("event %d, time: %w", eventNumber, err)
 				}
-				stats.Created.Results++
-				stats.Imported.Results++
+				stats.Count(func() { stats.Created.Results++ })
+				stats.Count(func() { stats.Imported.Results++ })
 			}
 		}
 
@@ -239,14 +249,14 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		if disqType != "" && slices.Contains(features, "disqualification") {
 			disqualification, created, err := dc.ImportDisqualification(*newStart, result.Comment, disqType, time.UnixMicro(0))
 			if err != nil {
-				return err
+				return fmt.Errorf("event %d, disqualification: %w", eventNumber, err)
 			}
 			cs := 'o'
 			if created {
 				cs = '+'
-				stats.Created.Disqualifications++
+				stats.Count(func() { stats.Created.Disqualifications++ })
 			}
-			stats.Imported.Disqualifications++
+			stats.Count(func() { stats.Imported.Disqualifications++ })
 			fmt.Printf("[ %c ] > id: %s, type: %s, reason: %s\n", cs, disqualification.Identifier, disqualification.Type, disqualification.Reason)
 		}
 
@@ -289,9 +299,9 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		cs := 'o'
 		if created {
 			cs = '+'
-			stats.Created.Athletes++
+			stats.Count(func() { stats.Created.Athletes++ })
 		}
-		stats.Imported.Athletes++
+		stats.Count(func() { stats.Imported.Athletes++ })
 		fmt.Printf("[ %c ] > id: %s, name: %s, part: %s\n", cs, newAthlete.Identifier, newAthlete.Name, newAthlete.Participation)
 
 		base := startModel.Start{
@@ -305,13 +315,13 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 		for _, entry := range athlete.Entries {
 			if err := importEntry(base, entry); err != nil {
-				return err
+				importFailed(&stats, fmt.Sprintf("entry of '%s' (%s)", base.AthleteName, teamName), err)
 			}
 		}
 
 		for _, result := range athlete.Results {
 			if err := importResult(base, result); err != nil {
-				return err
+				importFailed(&stats, fmt.Sprintf("result of '%s' (%s)", base.AthleteName, teamName), err)
 			}
 		}
 
@@ -330,13 +340,13 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 		for _, entry := range relay.Entries {
 			if err := importEntry(base, entry); err != nil {
-				importError(fmt.Sprintf("relay entry import failed for '%s' (%s), event id %d", base.AthleteName, teamImported.Name, entry.EventId), err)
+				importFailed(&stats, fmt.Sprintf("entry of relay '%s' (%s)", base.AthleteName, teamImported.Name), err)
 			}
 		}
 
 		for _, result := range relay.Results {
 			if err := importResult(base, result); err != nil {
-				importError(fmt.Sprintf("relay result import failed for '%s' (%s), event id %d", base.AthleteName, teamImported.Name, result.EventId), err)
+				importFailed(&stats, fmt.Sprintf("result of relay '%s' (%s)", base.AthleteName, teamImported.Name), err)
 			}
 		}
 	}
@@ -418,18 +428,26 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 				if slices.Contains(features, "event") {
 					newEvent, created, err3 := ec.ImportEvent(importEvent, string(event.SwimStyle.Stroke), session.Number)
 					if err3 != nil {
-						return nil, err3
+						importFailed(&stats, fmt.Sprintf("event %d with all its starts", event.Number), err3)
+						if err := stats.Unreachable(); err != nil {
+							return &stats, err
+						}
+						// starts must not point to a missing event; the heats are still collected below
+						exclude = append(slices.Clone(exclude), event.Number)
+						event.AgeGroups = nil
 					}
 
-					if created {
-						stats.Created.Events++
-						print("(+) ")
-					} else {
-						print("( ) ")
-					}
-					println(newEvent.Number)
+					if err3 == nil {
+						if created {
+							stats.Count(func() { stats.Created.Events++ })
+							print("(+) ")
+						} else {
+							print("( ) ")
+						}
+						println(newEvent.Number)
 
-					stats.Imported.Events++
+						stats.Count(func() { stats.Imported.Events++ })
+					}
 				}
 
 				// AGE GROUP IMPORT
@@ -478,21 +496,28 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 					newRanking, created, err5 := rc.ImportRanking(importRanking)
 					if err5 != nil {
-						return nil, err5
+						importFailed(&stats, fmt.Sprintf("event %d, age group '%s'", event.Number, ageGroup.Name), err5)
+						if err := stats.Unreachable(); err != nil {
+							return &stats, err
+						}
+						continue
 					}
 
 					if created {
-						stats.Created.AgeGroups++
+						stats.Count(func() { stats.Created.AgeGroups++ })
 						print("(+) ")
 					} else {
 						print("( ) ")
 					}
 					println(newRanking.Name)
 
-					stats.Imported.AgeGroups++
+					stats.Count(func() { stats.Imported.AgeGroups++ })
 
 					// COLLECT RANKS
-					addLenexRanks(ranks, ageGroup, newRanking.Identifier)
+					// places of an event that is still running are too good, as the faster ones may still come
+					if !running[event.EventId] {
+						addLenexRanks(ranks, ageGroup, newRanking.Identifier)
+					}
 
 				}
 
@@ -518,7 +543,7 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 					StartEstimation: startTime,
 				}
 
-				stats.Found.Heats++
+				stats.Count(func() { stats.Found.Heats++ })
 
 				// TODO: for EasyWk heat 0 contains withdrawn starts, for CPS starts with heat="0" (not correct lenex) are start lists/no heat starts
 				if heat.Number == 0 {
@@ -532,15 +557,18 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 					if slices.Contains(features, "heat") {
 						newHeat, c, err := hc.ImportHeat(heatModel)
 						if err != nil {
-							importError(fmt.Sprintf("import heat request failed for heat %d/%d!", event.Number, heat.Number), err)
+							importFailed(&stats, fmt.Sprintf("event %d, heat %d", event.Number, heat.Number), err)
+							if err := stats.Unreachable(); err != nil {
+								return &stats, err
+							}
 							continue
 						}
 						fmt.Printf("[ o ] import heat: event: '%d', number: '%d', start: '%s', start before: '%s'\n", newHeat.Event, newHeat.Number, newHeat.StartEstimation, startTime)
 
 						if c {
-							stats.Created.Heats++
+							stats.Count(func() { stats.Created.Heats++ })
 						}
-						stats.Imported.Heats++
+						stats.Count(func() { stats.Imported.Heats++ })
 
 						heatModel = *newHeat
 					}
@@ -587,14 +615,18 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 
 		newTeam, created, err := tc.ImportTeam(importTeam, meeting)
 		if err != nil {
-			return &stats, err
+			importFailed(&stats, fmt.Sprintf("team '%s' with all its athletes", team.Name), err)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 		cs := 'o'
 		if created {
 			cs = '+'
-			stats.Created.Teams++
+			stats.Count(func() { stats.Created.Teams++ })
 		}
-		stats.Imported.Teams++
+		stats.Count(func() { stats.Imported.Teams++ })
 		fmt.Printf("[ %c ] > id: %s, name: %s, part: %s\n", cs, newTeam.Identifier, newTeam.Name, newTeam.Participation)
 
 		// ATHLETES (bounded concurrency: N=5)
@@ -607,8 +639,15 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 			go func(a elements.Athlete) {
 				defer wg.Done()
 				defer func() { <-sem }()
+				defer func() {
+					// a panic in a goroutine isn't caught by the caller and would end the whole service
+					if p := recover(); p != nil {
+						fmt.Printf("panic while importing athlete: %v\n%s\n", p, debug.Stack())
+						importFailed(&stats, fmt.Sprintf("athlete '%s %s' (%s)", a.Firstname, a.Lastname, team.Name), fmt.Errorf("%v", p))
+					}
+				}()
 				if err := processAthleteForTeam(team.Name, *newTeam, a); err != nil {
-					importError("athlete processing failed", err)
+					importFailed(&stats, fmt.Sprintf("athlete '%s %s' (%s)", a.Firstname, a.Lastname, team.Name), err)
 					return
 				}
 				// progress after athlete finished
@@ -627,6 +666,9 @@ func ImportLenexFile(file string, meeting string, exclude []int, include []int, 
 		}
 		// wait for team athletes to finish before moving to next team
 		wg.Wait()
+		if err := stats.Unreachable(); err != nil {
+			return &stats, err
+		}
 
 		relayNames := lenexRelayNames(team.Relays)
 		for i, relay := range team.Relays {
@@ -674,6 +716,55 @@ func lenexRelayNames(relays []elements.Relay) []string {
 		names[i] = relayName(number)
 	}
 	return names
+}
+
+// runningLenexEvents returns the ids of the events that aren't finished in this file: one of their heats has entries but no
+// result yet, and nothing that follows it has a time. The second condition keeps the places of an event in which a whole
+// heat didn't start and was exported without results.
+func runningLenexEvents(meet elements.Meet) map[int]bool {
+	entries, results, swum := map[int]int{}, map[int]int{}, map[int]bool{} // by heat id
+	count := func(e []elements.Entry, r []elements.Result) {
+		for _, entry := range e {
+			entries[entry.HeatId]++
+		}
+		for _, result := range r {
+			hasTime := result.SwimTime.Milliseconds() > 0
+			if hasTime || result.Status != "" {
+				results[result.HeatId]++
+			}
+			if hasTime { // a withdrawal can be noted long before the heat
+				swum[result.HeatId] = true
+			}
+		}
+	}
+	for _, club := range meet.Clubs {
+		for _, athlete := range club.Athletes {
+			count(athlete.Entries, athlete.Results)
+		}
+		for _, relay := range club.Relays {
+			count(relay.Entries, relay.Results)
+		}
+	}
+
+	// from the end of the program to the last heat with a time
+	running := map[int]bool{}
+	for _, session := range slices.Backward(meet.Sessions) {
+		for _, event := range slices.Backward(session.Events) {
+			for _, heat := range slices.Backward(event.Heats) {
+				if swum[heat.HeatId] {
+					return running
+				}
+				if heat.Number == 0 || results[heat.HeatId] > 0 {
+					continue
+				}
+				// result files without any entries (older EasyWK versions) only list the heats
+				if entries[heat.HeatId] > 0 || len(entries) == 0 {
+					running[event.EventId] = true
+				}
+			}
+		}
+	}
+	return running
 }
 
 // addLenexRanks collects the places of one AGEGROUP by result id. Place -1 (DSQ, DNS, withdrawn) keeps the result in

@@ -23,7 +23,7 @@ func SetEasyWkMeeting() {
 		println(err.Error())
 		return
 	}
-	fmt.Printf("set meeting for live services to: '%s'; password is: '%s'\n", CurrentMeeting.Meeting, CurrentMeeting.Password)
+	fmt.Printf("set meeting for live services to: '%s'\n", CurrentMeeting.Meeting)
 }
 
 func GetCurrentEasyWkMeetingId() string {
@@ -39,6 +39,24 @@ func SetHeatStartTime(meeting string, event int, heat int) error {
 	_, err := hc.SetHeatStart(meeting, event, heat)
 	return err
 	//return SetHeatTime(event, heat, misc.TimeNow(), time.Time{})
+}
+
+// SetHeatStartTimeAt sets the start of a heat that already happened a while ago
+func SetHeatStartTimeAt(meeting string, event int, heat int, at time.Time) error {
+	// fails if the heat doesn't exist, the import below would create it
+	if err := SetHeatStartTime(meeting, event, heat); err != nil {
+		return err
+	}
+	return SetHeatTime(meeting, event, heat, at, time.Time{})
+}
+
+// LastStartedHeat returns the heat of the meeting that was started last
+func LastStartedHeat(meeting string) (event int, heat int, startedAt time.Time, err error) {
+	current, err := hc.GetCurrentHeat(meeting)
+	if err != nil || current == nil {
+		return 0, 0, time.Time{}, err
+	}
+	return current.Event, current.Number, current.StartAt, nil
 }
 
 func SetHeatFinishTime(meeting string, event int, heat int) error {

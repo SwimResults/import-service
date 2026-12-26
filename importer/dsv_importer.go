@@ -2,12 +2,12 @@ package importer
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/konrad2002/dsvparser/model"
@@ -19,38 +19,44 @@ import (
 	startModel "github.com/swimresults/swimresults-api/go/startapi"
 )
 
+// getFileReader reads an import file completely, from the web or, if it was uploaded, from disk.
 func getFileReader(file string) (io.Reader, error) {
-	var r io.Reader
-
-	if strings.Contains(file, "http") {
-		// get file content from url
-		req, err := http.NewRequest("GET", file, nil)
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT x.y; rv:10.0) Gecko/20100101 Firefox/10.0")
-		client := &http.Client{}
-		resp, err := client.Do(req)
-		if err != nil {
-			return nil, err
-		}
-
-		r = resp.Body
-	} else {
-		// get file content from local file
+	if !isRemoteSource(file) {
 		dat, err := os.ReadFile(file)
 		if err != nil {
 			return nil, err
 		}
-
-		r = bytes.NewBuffer(dat)
+		return bytes.NewReader(dat), nil
 	}
 
-	return r, nil
+	req, err := http.NewRequest("GET", file, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT x.y; rv:10.0) Gecko/20100101 Firefox/10.0")
+
+	resp, err := sourceClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("could not download %s: %s", file, resp.Status)
+	}
+
+	dat, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	return bytes.NewReader(dat), nil
 }
 
 func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	return liveServices().importDsvDefinitionFile(file, meeting, exclude, include)
+}
+
+func (s services) importDsvDefinitionFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	ec := s.ec
 
 	var stats importModel.ImportFileStats
 
@@ -65,11 +71,14 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 		return nil, err
 	}
 
-	def := res.(*model.Wettkampfdefinitionsliste)
+	def, ok := res.(*model.Wettkampfdefinitionsliste)
+	if !ok {
+		return &stats, errors.New("the file is not a DSV Wettkampfdefinitionsliste")
+	}
 
 	println("read definition")
 
-	if err := importDsvRankings(def.Wertungen, meeting, func(int) bool { return true }, &stats); err != nil {
+	if err := s.importDsvRankings(def.Wertungen, meeting, func(event int) bool { return IsEventImportable(event, exclude, include) }, &stats); err != nil {
 		return nil, err
 	}
 
@@ -116,7 +125,11 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 
 		newEvent, created, err3 := ec.ImportEvent(event, styleString, dsvEvent.Abschnittsnummer)
 		if err3 != nil {
-			return nil, err3
+			importFailed(&stats, fmt.Sprintf("event %d", dsvEvent.Wettkampfnummer), err3)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 
 		if created {
@@ -127,7 +140,7 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 		}
 		println(newEvent.Number)
 
-		stats.Imported.Events++
+		stats.Count(func() { stats.Imported.Events++ })
 
 	}
 
@@ -135,6 +148,11 @@ func ImportDsvDefinitionFile(file string, meeting string, exclude []int, include
 }
 
 func ImportDsvResultFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	return liveServices().importDsvResultFile(file, meeting, exclude, include)
+}
+
+func (s services) importDsvResultFile(file string, meeting string, exclude []int, include []int) (*importModel.ImportFileStats, error) {
+	sc, dc, ac, tc := s.sc, s.dc, s.ac, s.tc
 
 	var stats importModel.ImportFileStats
 
@@ -149,7 +167,10 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		return &stats, err
 	}
 
-	erg := res.(*model.Wettkampfergebnisliste)
+	erg, ok := res.(*model.Wettkampfergebnisliste)
+	if !ok {
+		return &stats, errors.New("the file is not a DSV Wettkampfergebnisliste")
+	}
 
 	var unusedEvents = make(map[int]bool)
 
@@ -165,7 +186,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 	importable := func(event int) bool {
 		return !unusedEvents[event] && IsEventImportable(event, exclude, include)
 	}
-	if err := importDsvRankings(erg.Wertungen, meeting, importable, &stats); err != nil {
+	if err := s.importDsvRankings(erg.Wertungen, meeting, importable, &stats); err != nil {
 		return &stats, err
 	}
 
@@ -181,14 +202,18 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 		newTeam, created, err := tc.ImportTeam(team, meeting)
 		if err != nil {
-			return &stats, err
+			importFailed(&stats, fmt.Sprintf("team '%s'", team.Name), err)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 		cs := 'o'
 		if created {
 			cs = '+'
 			stats.Created.Teams++
 		}
-		stats.Imported.Teams++
+		stats.Count(func() { stats.Imported.Teams++ })
 		fmt.Printf("[ %c ] > id: %s, name: %s, part: %s\n", cs, newTeam.Identifier, newTeam.Name, newTeam.Participation)
 		teamsByName[team.Name] = *newTeam
 		if team.DsvId != 0 {
@@ -197,6 +222,14 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 	}
 
 	fmt.Printf(" +==============================+ \n")
+
+	// teamOf returns the imported club of a row
+	teamOf := func(dsvId int, name string) athleteModel.Team {
+		if team, found := teamsByName[name]; found {
+			return team
+		}
+		return teamsByDsvId[dsvId]
+	}
 
 	var starts []startModel.Start
 
@@ -232,7 +265,11 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 				Ranks:            []startModel.Rank{dsvRank(dsvResult.WertungsID, dsvResult.Platz)},
 			}
 			if _, _, err := sc.ImportStart(rankStart); err != nil {
-				return &stats, err
+				importFailed(&stats, fmt.Sprintf("event %d, place of '%s'", dsvResult.Wettkampfnummer, dsvResult.Name), err)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
+				continue
 			}
 			fmt.Printf("[ o ] > rank %d in wertung %d for start of '%s' in event %d\n", dsvResult.Platz, dsvResult.WertungsID, dsvResult.Name, dsvResult.Wettkampfnummer)
 			continue
@@ -262,20 +299,30 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 
 		newAthlete, created, err := ac.ImportAthlete(athlete, meeting)
 		if err != nil {
-			return &stats, err
+			importFailed(&stats, fmt.Sprintf("event %d, athlete '%s'", dsvResult.Wettkampfnummer, dsvResult.Name), err)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 		cs := 'o'
 		if created {
 			cs = '+'
 			stats.Created.Athletes++
 		}
-		stats.Imported.Athletes++
+		stats.Count(func() { stats.Imported.Athletes++ })
 		fmt.Printf("[ %c ] > id: %s, name: %s, part: %s\n", cs, newAthlete.Identifier, newAthlete.Name, newAthlete.Participation)
 
 		// RESULT
 		result := startModel.Result{
 			Time:       dsvResult.Endzeit.Duration(),
 			ResultType: "result_list",
+		}
+
+		// the club of the file, the athlete may have changed to another one since then
+		teamId := teamOf(dsvResult.Vereinskennzahl, dsvResult.Verein).Identifier
+		if isZeroID(teamId) {
+			teamId = newAthlete.Team.Identifier
 		}
 
 		start := startModel.Start{
@@ -285,7 +332,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			AthleteMeetingId: dsvResult.VeranstaltungsIdSchwimmer,
 			AthleteName:      dsvResult.Name,
 			AthleteYear:      dsvResult.Jahrgang,
-			AthleteTeam:      newAthlete.Team.Identifier,
+			AthleteTeam:      teamId,
 			AthleteTeamName:  dsvResult.Verein,
 			Rank:             dsvResult.Platz,
 			Ranks:            []startModel.Rank{dsvRank(dsvResult.WertungsID, dsvResult.Platz)},
@@ -293,13 +340,17 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 		newStart, c, err2 := sc.ImportStart(start)
 		if err2 != nil {
-			return &stats, err2
+			importFailed(&stats, fmt.Sprintf("event %d, start of '%s'", dsvResult.Wettkampfnummer, dsvResult.Name), err2)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 		if c {
 			stats.Created.Starts++
 			fmt.Printf("[ ! ] start has been created: id: '%s'; event: '%d', athlete: '%s'", newStart.Identifier, newStart.Event, newStart.AthleteName)
 		}
-		stats.Imported.Starts++
+		stats.Count(func() { stats.Imported.Starts++ })
 
 		starts = append(starts, *newStart)
 		importedResults[key] = *newStart
@@ -307,22 +358,30 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		if dsvResult.GrundDerNichtwertung != "" {
 			disqualification, created, err4 := dc.ImportDisqualification(start, dsvResult.Disqualifikationsbemerkung, dsvDisqualificationType(dsvResult.GrundDerNichtwertung), time.UnixMicro(0))
 			if err4 != nil {
-				return &stats, err4
+				importFailed(&stats, fmt.Sprintf("event %d, disqualification of '%s'", dsvResult.Wettkampfnummer, dsvResult.Name), err4)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
+				continue
 			}
 			cs := 'o'
 			if created {
 				cs = '+'
 				stats.Created.Disqualifications++
 			}
-			stats.Imported.Disqualifications++
+			stats.Count(func() { stats.Imported.Disqualifications++ })
 			fmt.Printf("[ %c ] > id: %s, type: %s, reason: %s\n", cs, disqualification.Identifier, disqualification.Type, disqualification.Reason)
 		} else {
 			_, _, err3 := sc.ImportResult(start, result)
 			if err3 != nil {
-				return &stats, err3
+				importFailed(&stats, fmt.Sprintf("event %d, time of '%s'", dsvResult.Wettkampfnummer, dsvResult.Name), err3)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
+				continue
 			}
 			stats.Created.Results++
-			stats.Imported.Results++
+			stats.Count(func() { stats.Imported.Results++ })
 		}
 
 	}
@@ -357,10 +416,14 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		if found {
 			_, _, err3 := sc.ImportResult(lapStart, lapResult)
 			if err3 != nil {
-				return &stats, err3
+				importFailed(&stats, fmt.Sprintf("event %d, split time of '%s' at %d m", dsvLap.Wettkampfnummer, lapStart.AthleteName, dsvLap.Distanz), err3)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
+				continue
 			}
 			stats.Created.Results++
-			stats.Imported.Results++
+			stats.Count(func() { stats.Imported.Results++ })
 		}
 	}
 
@@ -388,15 +451,15 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			rankStart.Ranks = []startModel.Rank{dsvRank(dsvRelay.WertungsID, dsvRelay.Platz)}
 			rankStart.Rank = 0
 			if _, _, err := sc.ImportStart(rankStart); err != nil {
-				return &stats, err
+				importFailed(&stats, fmt.Sprintf("event %d, place of relay '%s' (%s)", first.Event, first.AthleteName, first.AthleteTeamName), err)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
 			}
 			continue
 		}
 
-		team, found := teamsByDsvId[dsvRelay.Vereinskennzahl]
-		if !found || dsvRelay.Vereinskennzahl == 0 {
-			team = teamsByName[dsvRelay.Verein]
-		}
+		team := teamOf(dsvRelay.Vereinskennzahl, dsvRelay.Verein)
 
 		start := startModel.Start{
 			Meeting:          meeting,
@@ -412,25 +475,33 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 		}
 		newStart, c, err := sc.ImportStart(start)
 		if err != nil {
-			return &stats, err
+			importFailed(&stats, fmt.Sprintf("event %d, relay '%s' (%s)", start.Event, start.AthleteName, start.AthleteTeamName), err)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 		if c {
 			stats.Created.Starts++
 			fmt.Printf("[ ! ] relay start has been created: id: '%s'; event: '%d', relay: '%s' (%s)\n", newStart.Identifier, newStart.Event, newStart.AthleteName, newStart.AthleteTeamName)
 		}
-		stats.Imported.Starts++
+		stats.Count(func() { stats.Imported.Starts++ })
 
 		relayStarts[key] = *newStart
 
 		if dsvRelay.GrundDerNichtwertung != "" {
 			disqualification, created, err := dc.ImportDisqualification(*newStart, dsvRelay.Disqualifikationsbemerkung, dsvDisqualificationType(dsvRelay.GrundDerNichtwertung), time.UnixMicro(0))
 			if err != nil {
-				return &stats, err
+				importFailed(&stats, fmt.Sprintf("event %d, disqualification of relay '%s' (%s)", start.Event, start.AthleteName, start.AthleteTeamName), err)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
+				continue
 			}
 			if created {
 				stats.Created.Disqualifications++
 			}
-			stats.Imported.Disqualifications++
+			stats.Count(func() { stats.Imported.Disqualifications++ })
 			fmt.Printf("[ o ] > relay disqualification id: %s, type: %s, reason: %s\n", disqualification.Identifier, disqualification.Type, disqualification.Reason)
 		} else {
 			_, _, err = sc.ImportResult(*newStart, startModel.Result{
@@ -438,10 +509,14 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 				ResultType: "result_list",
 			})
 			if err != nil {
-				return &stats, err
+				importFailed(&stats, fmt.Sprintf("event %d, time of relay '%s' (%s)", start.Event, start.AthleteName, start.AthleteTeamName), err)
+				if err := stats.Unreachable(); err != nil {
+					return &stats, err
+				}
+				continue
 			}
 			stats.Created.Results++
-			stats.Imported.Results++
+			stats.Count(func() { stats.Imported.Results++ })
 		}
 	}
 
@@ -457,10 +532,14 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 			LapMeters:  dsvLap.Distanz,
 		})
 		if err != nil {
-			return &stats, err
+			importFailed(&stats, fmt.Sprintf("event %d, split time of relay '%s' (%s) at %d m", dsvLap.Wettkampfnummer, relayStart.AthleteName, relayStart.AthleteTeamName, dsvLap.Distanz), err)
+			if err := stats.Unreachable(); err != nil {
+				return &stats, err
+			}
+			continue
 		}
 		stats.Created.Results++
-		stats.Imported.Results++
+		stats.Count(func() { stats.Imported.Results++ })
 	}
 
 	return &stats, nil
@@ -469,7 +548,7 @@ func ImportDsvResultFile(file string, meeting string, exclude []int, include []i
 
 // importDsvRankings imports the WERTUNGen of the events accepted by importable as rankings, with their position
 // within the event as ordering
-func importDsvRankings(wertungen []elements.Wertung, meeting string, importable func(event int) bool, stats *importModel.ImportFileStats) error {
+func (s services) importDsvRankings(wertungen []elements.Wertung, meeting string, importable func(event int) bool, stats *importModel.ImportFileStats) error {
 	ordering := map[int]int{}
 	for _, dsvRanking := range wertungen {
 		if !importable(dsvRanking.Wettkampfnummer) {
@@ -477,9 +556,13 @@ func importDsvRankings(wertungen []elements.Wertung, meeting string, importable 
 		}
 		ordering[dsvRanking.Wettkampfnummer]++
 
-		newRanking, created, err := rc.ImportRanking(dsvRankingModel(dsvRanking, meeting, ordering[dsvRanking.Wettkampfnummer]))
+		newRanking, created, err := s.rc.ImportRanking(dsvRankingModel(dsvRanking, meeting, ordering[dsvRanking.Wettkampfnummer]))
 		if err != nil {
-			return err
+			importFailed(stats, fmt.Sprintf("event %d, age group '%s'", dsvRanking.Wettkampfnummer, dsvRanking.Wertungsname), err)
+			if err := stats.Unreachable(); err != nil {
+				return err
+			}
+			continue
 		}
 
 		if created {
@@ -490,7 +573,7 @@ func importDsvRankings(wertungen []elements.Wertung, meeting string, importable 
 		}
 		println(newRanking.Name)
 
-		stats.Imported.AgeGroups++
+		stats.Count(func() { stats.Imported.AgeGroups++ })
 	}
 	return nil
 }
